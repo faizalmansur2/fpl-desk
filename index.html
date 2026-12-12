@@ -133,6 +133,15 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .blab{display:block;text-align:center;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px}
 .bl{font-size:11px;font-weight:700;color:var(--mute);margin-bottom:2px}
 @media(max-width:420px){.sqcard{padding:12px 8px}.sqstats{gap:5px}.sqstats div{padding:6px}.sqstats b{font-size:17px}.nm{font-size:11px}.in .fd{font-size:9.5px}}
+.planbar{background:light-dark(#fff6dc,#33270a);color:light-dark(#4d3800,#ffe3a3);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0;display:grid;gap:6px}
+.planbar.on{background:light-dark(#e3f9ec,#0f2f1f);color:light-dark(#064b2b,#b8f5d3)}
+.planbar .mvs{display:flex;flex-wrap:wrap;gap:6px}.mv{background:var(--card);border-radius:6px;padding:3px 8px;font-size:13px;color:var(--ink)}
+.mini{justify-self:start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:600;min-height:36px}
+.sugg{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .btn[disabled]{opacity:.55;cursor:default}
+.pk{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;color:inherit;min-height:56px}
+.pk:hover:not([disabled]){background:var(--bg)}.pk[disabled]{opacity:.5;cursor:default}
+.pk .kit{width:36px}.pkr{text-align:right;font-size:13px;color:var(--mute)}
 .W{background:#0a8a4e}.D{background:#8a8290}.L{background:var(--hot)}
 </style>
 <main class="wrap" id="app"><p class="empty">Loading FPL data…</p></main>
@@ -314,11 +323,57 @@ function flags(p){
 }
 const flagHtml=f=>f.map(x=>`<span class="fl ${x[0]}" title="${esc(x[2])}">${esc(x[1])}</span>`).join('');
 
-function squad(){
-  if(!S.picks?.picks)return null;
-  return S.picks.picks.map(k=>({...k,p:S.els[k.element]})).filter(k=>k.p);
+/* ---------- planned squad (current GW changes the public feed can't show) ---------- */
+const teamKey=()=>S.demo?'demo':String(cfg.teamId||'');
+function plan(){
+  const p=LS.get('plan',null);
+  return p&&p.gw===nextGw()&&p.team===teamKey()&&p.picks?.every(k=>S.els[k.element])?p:null;
 }
-function bank(){return S.picks?.entry_history?.bank??0}
+function ensurePlan(){
+  let p=plan();
+  if(!p){p={gw:nextGw(),team:teamKey(),base:S.picks?.entry_history?.event,bank:S.picks?.entry_history?.bank??0,picks:S.picks.picks.map(k=>({element:k.element,position:k.position,is_captain:!!k.is_captain,is_vice_captain:!!k.is_vice_captain})),moves:[]}}
+  return p;
+}
+const savePlan=p=>{LS.set('plan',p)};
+function squad(){
+  const pl=plan(),picks=pl?pl.picks:S.picks?.picks;
+  if(!picks)return null;
+  return picks.map(k=>({...k,p:S.els[k.element]})).filter(k=>k.p).sort((a,b)=>a.position-b.position);
+}
+function bank(){const pl=plan();return pl?pl.bank:(S.picks?.entry_history?.bank??0)}
+function clubCount(sq,exceptId){const c={};sq.forEach(k=>{if(k.p.id!==exceptId)c[k.p.team]=(c[k.p.team]||0)+1});return c}
+function doTransfer(outId,inId){
+  const p=ensurePlan(),k=p.picks.find(x=>x.element===outId);if(!k)return;
+  const o=S.els[outId],i=S.els[inId];
+  p.bank+=o.now_cost-i.now_cost;k.element=inId;
+  const back=p.moves.findIndex(m=>m.in===outId&&m.out===inId);
+  if(back>=0)p.moves.splice(back,1);else{const chain=p.moves.find(m=>m.in===outId);if(chain)chain.in=inId;else p.moves.push({out:outId,in:inId})}
+  p.moves=p.moves.filter(m=>m.out!==m.in);
+  savePlan(p);
+}
+function setRole(id,role){
+  const p=ensurePlan();const k=p.picks.find(x=>x.element===id);if(!k||k.position>11)return;
+  const other=role==='is_captain'?'is_vice_captain':'is_captain';
+  if(k[other]){const cur=p.picks.find(x=>x[role]);if(cur){cur[other]=true;cur[role]=false}}
+  p.picks.forEach(x=>x[role]=false);k[role]=true;k[other]=false;savePlan(p);
+}
+function validXI(types){const c={1:0,2:0,3:0,4:0};types.forEach(t=>c[t]++);return c[1]===1&&c[2]>=3&&c[3]>=2&&c[4]>=1}
+function doSwap(a,b){
+  const p=ensurePlan(),x=p.picks.find(k=>k.element===a),y=p.picks.find(k=>k.element===b);if(!x||!y)return;
+  [x.position,y.position]=[y.position,x.position];
+  const xi=x.position<=11?x:y,bn=xi===x?y:x;
+  if(bn.position>11&&(bn.is_captain||bn.is_vice_captain)&&xi.position<=11){xi.is_captain=bn.is_captain;xi.is_vice_captain=bn.is_vice_captain;bn.is_captain=bn.is_vice_captain=false}
+  savePlan(p);
+}
+function swapOptions(id){
+  const sq=squad(),k=sq.find(x=>x.p.id===id);if(!k)return[];
+  const others=sq.filter(x=>(x.position<=11)!==(k.position<=11));
+  return others.filter(o=>{
+    if((o.p.element_type===1)!==(k.p.element_type===1))return false;
+    const xi=sq.filter(x=>x.position<=11).map(x=>x.p.id===k.p.id?o.p:x.p.id===o.p.id?k.p:x.p).map(p=>p.element_type);
+    return validXI(xi);
+  });
+}
 
 /* ---------- views ---------- */
 const V={};
@@ -361,12 +416,12 @@ V.desk=()=>{
       const c=Object.values(S.els).filter(p=>p.element_type===out.element_type&&!own.has(p.id)&&p.status==='a'&&p.minutes>0&&p.now_cost<=budget&&(p.team===out.team||(cnt[p.team]||0)<3))
         .map(p=>({p,v:proj(p,H)})).sort((a,b)=>b.v-a.v).slice(0,3);
       return `<div class="flagrow"><div><span class="mute small">Out</span> ${plBtn(out)} <span class="tag">${money(out.now_cost)} · proj ${pOut.toFixed(1)}</span></div>
-        <div class="small">${c.length?c.map(x=>`<span class="mute">In</span> ${plBtn(x.p)} <span class="tag">${esc(short(x.p.team))} ${money(x.p.now_cost)} · proj ${x.v.toFixed(1)} <span style="color:var(--ok)">+${(x.v-pOut).toFixed(1)}</span></span>`).join('<br>'):'No affordable replacement found'}</div></div>`;
+        <div class="small">${c.length?c.map(x=>`<div class="sugg"><span><span class="mute">In</span> ${plBtn(x.p)} <span class="tag">${esc(short(x.p.team))} ${money(x.p.now_cost)} · proj ${x.v.toFixed(1)} <span style="color:var(--ok)">+${(x.v-pOut).toFixed(1)}</span></span></span><button class="mini" data-act="tr" data-o="${out.id}" data-i="${x.p.id}">Plan it</button></div>`).join(''):'No affordable replacement found'}</div></div>`;
     }).join('');
   }
 
   return `${k}<div class="grid">
-    <section class="card"><h2>Squad flags</h2>${fl}</section>
+    <section class="card"><h2>Squad flags</h2>${sq?`<p class="small mute" style="margin-top:-6px">${plan()?'Using your current GW'+ng+' squad.':'Using your GW'+(S.picks?.entry_history?.event??'')+' squad. <a href="#squad">Update it</a> if you have made transfers.'}</p>`:''}${fl}</section>
     <div class="stack">
       <section class="card"><h2>Captain picks · GW${ng}</h2>
         <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th>Fixture</th><th class="n">Proj</th></tr></thead><tbody>${capHtml}</tbody></table></div>
@@ -425,6 +480,14 @@ function pitchCard(k,ng,lab){
   const why=f.filter(x=>x[0]==='r'||x[0]==='a').map(x=>x[1]).join(', ');
   return `<button class="pc" data-p="${p.id}" aria-label="${esc(p.web_name+(why?' – '+why:''))}">${lab?`<span class="bl">${esc(lab)}</span>`:''}<span class="sh">${shirt(p.team,p.element_type===1)}${k.is_captain?'<span class="cb">C</span>':k.is_vice_captain?'<span class="cb v">V</span>':''}${lvl?`<span class="dot ${lvl}" title="${esc(why)}">!</span>`:''}</span><span class="nm">${esc(p.web_name)}</span><span class="in">${sub}</span></button>`;
 }
+function planBar(){
+  const pl=plan(),ng=nextGw(),base=S.picks?.entry_history?.event;
+  if(pl){
+    const mv=pl.moves.map(m=>`<span class="mv"><b class="bad">${esc(S.els[m.out]?.web_name)}</b> → <b class="ok">${esc(S.els[m.in]?.web_name)}</b></span>`).join('');
+    return `<div class="planbar on"><div><b>Current squad for GW${ng}</b> · your changes on top of the GW${base} squad${pl.bank<0?' · <b class="bad">over budget</b>':''}</div>${mv?`<div class="mvs">${mv}</div>`:'<div class="small">Captain or bench changes only.</div>'}<div class="small mute">${pl.moves.length} transfer${pl.moves.length===1?'':'s'}. Each one beyond your free transfers costs 4 points.</div><button class="mini" id="resetPlan">Reset to GW${base} squad</button></div>`;
+  }
+  return `<div class="planbar"><b>This is your GW${base} squad.</b> FPL keeps GW${ng} transfers private until the deadline. If you've already made transfers, captain or bench changes on FPL, repeat them here: tap a player, then <b>Transfer out</b>, <b>Captain</b> or <b>Substitute</b>.</div>`;
+}
 V.squad=()=>{
   const sq=squad();
   if(!sq)return `<section class="card"><p class="empty">No squad loaded. Enter your team ID in <a href="#setup">Setup</a>.</p></section>`;
@@ -442,20 +505,22 @@ V.squad=()=>{
     const rows=[1,2,3,4].map(t=>xi.filter(k=>k.p.element_type===t));
     return `<section class="card sqcard">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(S.entry?.name||'My squad')}</h2>${views}</div>
-    <div class="sqstats"><div><b>${projXI.toFixed(1)}</b><span>Proj GW${ng}</span></div><div><b>${money(bank())}</b><span>Bank</span></div><div><b>${S.picks.entry_history?money(S.picks.entry_history.value):'–'}</b><span>Value</span></div><div><b class="${nFlag?'bad':''}">${nFlag}</b><span>Unavailable</span></div></div>
+    <div class="sqstats"><div><b>${projXI.toFixed(1)}</b><span>Proj GW${ng}</span></div><div><b>${money(bank())}</b><span>Bank</span></div><div><b>${money(sq.reduce((s,k)=>s+k.p.now_cost,0)+bank())}</b><span>Value</span></div><div><b class="${nFlag?'bad':''}">${nFlag}</b><span>Unavailable</span></div></div>
     ${chip?`<p><span class="fl g">Chip active: ${esc(chip)}</span></p>`:''}
+    ${planBar()}
     <div class="row" style="margin:10px 0">${seg('pInfo',[['fx','Fixture'],['proj','Proj'],['price','Price'],['form','Form'],['pts','Points']])}</div>
     <div class="pitch">${rows.map(r=>`<div class="prow">${r.map(k=>pitchCard(k,ng)).join('')}</div>`).join('')}</div>
     <div class="bench"><span class="blab">Bench</span><div class="prow">${bench.map((k,i)=>pitchCard(k,ng,i===0?'GKP':String(i))).join('')}</div></div>
-    <p class="small mute" style="margin-top:10px">Red <b>!</b> = unavailable or blank gameweek. Amber <b>!</b> = doubt, rotation, low form or tough run. Tap a player for full analysis. Squad as picked for GW${S.picks.entry_history?.event??''}.</p>
+    <p class="small mute" style="margin-top:10px">Red <b>!</b> = unavailable or blank gameweek. Amber <b>!</b> = doubt, rotation, low form or tough run. Tap a player for analysis, transfers, captain and subs.</p>
     </section>`;
   }
   return `<section class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(S.entry?.name||'My squad')} · starting XI</h2>${views}</div>
   ${chip?`<p><span class="fl g">Chip active: ${esc(chip)}</span></p>`:''}
+  ${planBar()}
   <div class="scroll"><table>${head}<tbody>${xi.map(row).join('')}</tbody></table></div>
   <h3 style="margin-top:18px">Bench</h3>
   <div class="scroll"><table>${head}<tbody>${bench.map(row).join('')}</tbody></table></div>
-  <p class="small mute">Squad as picked for GW${S.picks.entry_history?.event??''}. Hover a fixture for opponent and difficulty; hover a flag for the reason. Fixture horizon is set in Setup.</p></section>`;
+  <p class="small mute">Hover a fixture for opponent and difficulty; hover a flag for the reason. Fixture horizon is set in Setup.</p></section>`;
 };
 
 V.fixtures=()=>{
@@ -581,6 +646,39 @@ V.setup=()=>`<div class="grid">
   </section></div>`;
 
 /* ---------- player modal ---------- */
+function actionsHtml(p){
+  const sq=squad();if(!sq)return '';
+  const k=sq.find(x=>x.p.id===p.id);
+  if(k)return `<div class="acts"><button class="btn" data-act="out" data-id="${p.id}">Transfer out</button>${k.position<=11?`<button class="btn alt" data-act="cap" data-id="${p.id}" ${k.is_captain?'disabled':''}>${k.is_captain?'Captain':'Make captain'}</button><button class="btn alt" data-act="vc" data-id="${p.id}" ${k.is_vice_captain?'disabled':''}>${k.is_vice_captain?'Vice-captain':'Make vice'}</button>`:''}<button class="btn alt" data-act="sub" data-id="${p.id}">${k.position<=11?'Bench him':'Bring onto pitch'}</button></div>`;
+  return `<div class="acts"><button class="btn acc" data-act="in" data-id="${p.id}">Bring into my squad</button></div>`;
+}
+let PK=null;
+function showPicker(title,sub,items){
+  PK={title,sub,items,q:''};
+  $('#dlgIn').innerHTML=`<div class="dh"><div><h2>${esc(title)}</h2><p>${esc(sub)}</p></div><button class="x" id="dlgX" aria-label="Close">×</button></div><div class="db"><label class="f">Search<input type="search" id="pkq" placeholder="Name or club"></label><div id="pkl"></div></div>`;
+  const d=$('#dlg');if(!d.open)try{d.showModal()}catch(e){d.setAttribute('open','')}
+  pickerList();
+}
+function pickerList(){
+  const q=PK.q.trim().toLowerCase();
+  const it=PK.items.filter(x=>!q||(x.p.web_name+' '+(S.teams[x.p.team]?.name||'')+' '+short(x.p.team)).toLowerCase().includes(q)).slice(0,50);
+  $('#pkl').innerHTML=it.length?it.map((x,i)=>`<button class="pk" data-pk="${PK.items.indexOf(x)}" ${x.why?'disabled':''}><span>${shirt(x.p.team,x.p.element_type===1)}</span><span><b>${esc(x.p.web_name)}</b> <span class="tag">${esc(short(x.p.team))} · ${POS[x.p.element_type]}</span><br><span class="small mute">${money(x.p.now_cost)} · form ${esc(x.p.form)} · proj ${proj(x.p,cfg.horizon).toFixed(1)}</span> ${flagHtml(flags(x.p).filter(f=>f[0]==='r'||/Doubtful/.test(f[1])))}</span><span class="pkr">${x.why?`<span class="bad small">${esc(x.why)}</span>`:esc(x.note||'')}</span></button>`).join(''):'<p class="empty">No players match.</p>';
+}
+function pickOut(id){
+  const o=S.els[id],sq=squad(),own=new Set(sq.map(k=>k.p.id)),cnt=clubCount(sq,id),budget=bank()+o.now_cost;
+  const items=Object.values(S.els).filter(c=>c.element_type===o.element_type&&!own.has(c.id)).map(c=>({p:c,v:proj(c,cfg.horizon)})).sort((a,b)=>b.v-a.v)
+    .map(x=>({...x,why:x.p.now_cost>budget?'Over budget':(cnt[x.p.team]||0)>=3?'3 from club':'',act:()=>doTransfer(id,x.p.id)})).sort((a,b)=>(!!a.why-!!b.why)||b.v-a.v);
+  showPicker('Replace '+o.web_name,`Budget ${money(budget)} (bank + his price). Sorted by projection over next ${cfg.horizon} GWs.`,items);
+}
+function pickIn(id){
+  const n=S.els[id],sq=squad();
+  const items=sq.filter(k=>k.p.element_type===n.element_type).map(k=>{const cnt=clubCount(sq,k.p.id);const left=bank()+k.p.now_cost-n.now_cost;return {p:k.p,note:'Bank after: '+money(left),why:left<0?'Not enough money':(cnt[n.team]||0)>=3?'3 from club':'',act:()=>doTransfer(k.p.id,id)}});
+  showPicker('Bring in '+n.web_name+' for…',`${money(n.now_cost)} · pick who goes out`,items);
+}
+function pickSub(id){
+  const k=squad().find(x=>x.p.id===id),opts=swapOptions(id);
+  showPicker((k.position<=11?'Bench ':'Bring on ')+k.p.web_name,opts.length?'Valid swaps keep 1 GK, 3+ DEF, 2+ MID, 1+ FWD':'No valid swap: formation rules would break',opts.map(o=>({p:o.p,note:o.position<=11?'Starting':'Bench',act:()=>doSwap(id,o.p.id)})));
+}
 async function openPlayer(id){
   const p=S.els[id];if(!p)return;
   const dlg=$('#dlg');
@@ -596,6 +694,7 @@ async function openPlayer(id){
   const tiles=[['Points',p.total_points],['Form',p.form],['Per game',p.points_per_game],['Minutes',p.minutes],['Goals',p.goals_scored],['Assists',p.assists],['xG',(+p.expected_goals||0).toFixed(2)],['xA',(+p.expected_assists||0).toFixed(2)],['Clean sheets',p.clean_sheets],['Bonus',p.bonus],['Own %',p.selected_by_percent],['Yellows',p.yellow_cards]];
   const fl=flags(p);
   $('#dlgIn').innerHTML=head(p)+`<div class="db">
+   ${actionsHtml(p)}
    ${fl.length?`<div>${fl.map(f=>`<div class="small" style="margin:3px 0"><span class="fl ${f[0]}">${esc(f[1])}</span> ${esc(f[2])}</div>`).join('')}</div>`:''}
    <div class="kpis" style="margin:0">${tiles.map(t=>`<div class="kpi"><b>${esc(t[1]??'–')}</b><span>${t[0]}</span></div>`).join('')}</div>
    <div><h3>Points per gameweek</h3>${gws.length?`<div class="pts">${gws.map(g=>`<div style="height:${Math.max(2,byGw[g]/mx*100)}%" title="GW${g}: ${byGw[g]} pts"></div>`).join('')}</div><div class="ptl">${gws.map(g=>`<span>${g}</span>`).join('')}</div>`:'<p class="mute small">No match history available.</p>'}</div>
@@ -651,6 +750,14 @@ function render(){
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button,a');if(!t)return;
+  if(t.dataset.pk!==undefined&&PK){const x=PK.items[+t.dataset.pk];if(x&&!x.why){x.act();PK=null;$('#dlg').close();render()}return}
+  if(t.dataset.act){
+    const a=t.dataset.act,id=+t.dataset.id;
+    if(a==='out')pickOut(id);else if(a==='in')pickIn(id);else if(a==='sub')pickSub(id);
+    else if(a==='cap'||a==='vc'){setRole(id,a==='cap'?'is_captain':'is_vice_captain');$('#dlg').close();render()}
+    else if(a==='tr'){doTransfer(+t.dataset.o,+t.dataset.i);render()}
+    return}
+  if(t.id==='resetPlan'){LS.set('plan',null);render();return}
   if(t.dataset.p){openPlayer(+t.dataset.p);return}
   if(t.dataset.t){clubSel=+t.dataset.t;$('#dlg').open&&$('#dlg').close();if(view()==='clubs')render();else location.hash='clubs';return}
   if(t.id==='dlgX'){$('#dlg').close();return}
@@ -681,6 +788,7 @@ document.addEventListener('input',e=>{
   const id=e.target.id,m={pq:'q',ppos:'pos',pteam:'team',pmax:'max',psort:'sort',pav:'avail'};
   if(m[id]){PF[m[id]]=e.target.type==='checkbox'?e.target.checked:e.target.value;LS.set('pf',PF);playersTable()}
   if(id==='clubPick'){clubSel=+e.target.value;render()}
+  if(id==='pkq'&&PK){PK.q=e.target.value;pickerList()}
 });
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')e.target.close()});
 
