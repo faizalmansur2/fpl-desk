@@ -351,7 +351,7 @@ function teamStats(){
 }
 /* other competitions (UCL, UEL, UECL, FA Cup, League Cup) from ESPN's public feed: dates only */
 const COMPS=[['uefa.champions','UCL'],['uefa.europa','UEL'],['uefa.europa.conf','UECL'],['eng.fa','FA Cup'],['eng.league_cup','EFL Cup']];
-S.extra=[];S.extraInfo={ok:false,n:0,by:{},err:'not loaded'};
+S.extra=[];S.extraInfo={ok:false,n:0,by:{},err:''};
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/\b(fc|afc|cf)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const ALIAS={ARS:['arsenal'],AVL:['aston villa'],BOU:['bournemouth'],BRE:['brentford'],BHA:['brighton','brighton and hove albion'],BUR:['burnley'],CHE:['chelsea'],CRY:['crystal palace'],EVE:['everton'],FUL:['fulham'],LEE:['leeds','leeds united'],LIV:['liverpool'],MCI:['manchester city','man city'],MUN:['manchester united','man united','man utd'],NEW:['newcastle','newcastle united'],NFO:['nottingham forest','nottm forest','nott m forest'],SUN:['sunderland'],TOT:['tottenham','tottenham hotspur','spurs'],WHU:['west ham','west ham united'],WOL:['wolves','wolverhampton','wolverhampton wanderers'],LEI:['leicester','leicester city'],SOU:['southampton'],IPS:['ipswich','ipswich town'],SHU:['sheffield united','sheffield utd'],LUT:['luton','luton town'],WAT:['watford'],NOR:['norwich','norwich city'],MID:['middlesbrough'],COV:['coventry','coventry city'],WBA:['west brom','west bromwich albion'],SHW:['sheffield wednesday'],HUL:['hull','hull city']};
 function teamByName(n){
@@ -362,7 +362,7 @@ function teamByName(n){
 const ymd=d=>d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,'0')+String(d.getUTCDate()).padStart(2,'0');
 async function loadExtra(){
   const from=new Date(Date.now()-28*864e5),to=new Date(Date.now()+56*864e5),range=ymd(from)+'-'+ymd(to);
-  const out=[],by={};let errs=[];
+  const out=[],by={};let errs=[];S.extraInfo={...S.extraInfo,loading:true};if(view()==='setup')render();
   await Promise.all(COMPS.map(async([slug,lab])=>{
     try{
       const j=await api2(ESPN+slug+'/scoreboard?dates='+range+'&limit=500');
@@ -916,7 +916,7 @@ V.setup=()=>`<div class="grid">
   </section>
   <section class="card"><h2>Data connection</h2>
    <div id="connBox">${connDetail()}</div>
-   <p class="small"><b>Other competitions (for rest days):</b> ${S.extraInfo.ok?`<span class="ok">loaded</span> · ${S.extraInfo.n} club games (${Object.entries(S.extraInfo.by).map(([k,v])=>esc(k)+' '+v).join(', ')||'none in window'})${S.extraInfo.demo?' · sample':''}`:`<span class="bad">not available</span> · rest days use Premier League games only. ${S.extraInfo.err?esc(S.extraInfo.err)+'. ':''}Update your Worker with the code below to fix this.`}</p>
+   <p class="small"><b>Other competitions (for rest days):</b> ${S.extraInfo.loading?'<span class="mute">loading… (can take up to a minute if relays are slow)</span>':S.extraInfo.ok?`<span class="ok">loaded</span> · ${S.extraInfo.n} club games (${Object.entries(S.extraInfo.by).map(([k,v])=>esc(k)+' '+v).join(', ')||'none in window'})${S.extraInfo.demo?' · sample':''}`:`<span class="bad">not available</span> · rest days use Premier League games only. ${S.extraInfo.err?esc(S.extraInfo.err)+'. ':''}Update your Worker with the code below to fix this.`}</p>
    <div class="row" style="margin:6px 0 14px"><button class="btn alt" id="testR">Test all relays</button></div>
    <div id="testOut"></div>
    <p class="small">The FPL site does not let other web pages read its data directly, so requests go through a relay. Public relays are free but sometimes down. The app tries the next one automatically.</p>
