@@ -62,7 +62,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
     </div>
   </div>
   <div class="wrap"><nav id="nav">
-    <a href="#desk">This gameweek</a><a href="#squad">My squad</a><a href="#top">Top 10</a><a href="#fixtures">Fixtures</a><a href="#players">Players</a><a href="#clubs">Clubs</a><a href="#setup">Setup</a>
+    <a href="#desk">This gameweek</a><a href="#squad">My squad</a><a href="#top">Top 10</a><a href="#opponents">Opponents</a><a href="#fixtures">Fixtures</a><a href="#players">Players</a><a href="#clubs">Clubs</a><a href="#setup">Setup</a>
   </nav></div>
 </header>
 
@@ -164,6 +164,10 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .pc2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 12px;margin-bottom:6px}
 .pc2 ul{margin:0;padding:0;list-style:none;font-size:13.5px}.pc2 li{padding:2px 0 2px 18px;position:relative}
 .pro li::before{content:'+';position:absolute;left:2px;color:var(--ok);font-weight:800}.con li::before{content:'−';position:absolute;left:2px;color:var(--hot);font-weight:800}
+.oc{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;display:grid;gap:6px}
+.oc.att{border-left:5px solid var(--ok)}.oc.def{border-left:5px solid #2b6fd6}.oc.avoid{border-left:5px solid var(--hot)}
+.och{display:grid;grid-template-columns:22px 34px minmax(0,1fr) auto;gap:8px;align-items:center}
+.ob{text-align:center;font:800 26px/1 "Barlow Condensed",sans-serif}.ob span{display:block;font:600 11px Barlow,sans-serif;color:var(--mute);margin-top:2px}
 .W{background:#0a8a4e}.D{background:#8a8290}.L{background:var(--hot)}
 </style>
 <main class="wrap" id="app"><p class="empty">Loading FPL data…</p></main>
@@ -259,7 +263,7 @@ function setData(b,f){
   const mm=a=>[Math.min(...a),Math.max(...a)];
   S.rng.att=mm(T.flatMap(t=>[t.strength_defence_home,t.strength_defence_away]));
   S.rng.def=mm(T.flatMap(t=>[t.strength_attack_home,t.strength_attack_away]));
-  S.recC={};buildKos();S.ts=teamStats();
+  S.recC={};buildKos();S.ts=teamStats();S.absC={};
 }
 async function loadTeam(){
   S.entry=null;S.picks=null;
@@ -282,7 +286,7 @@ async function load(){
     loadExtra();
   }catch(e){
     const d=demo();S.demo=true;setData(d.b,d.f);S.entry=d.entry;S.picks=d.picks;S.updated=new Date();
-    S.extra=demoExtra();S.extraInfo={ok:true,n:S.extra.length,by:{UCL:S.extra.length},err:'',demo:true};buildKos();S.ts=teamStats();
+    S.extra=demoExtra();S.extraInfo={ok:true,n:S.extra.length,by:{UCL:S.extra.length},err:'',demo:true};buildKos();S.ts=teamStats();S.absC={};
     banner('<b>Sample data with fictional players.</b> Live FPL data could not be reached from here ('+esc(e.message||e)+'). Live data works when this page is hosted on GitHub Pages or opened from a file. If public proxies fail, add your own free Cloudflare Worker in Setup.');
   }
   S.loading=false;
@@ -393,7 +397,7 @@ async function loadExtra(force){
 }
 function applyExtra(out,by,err){
   S.extra=out;S.extraInfo={ok:Object.keys(by).length>0||!err,n:out.length,by,err};
-  buildKos();S.ts=teamStats();S.recC={};render();conn();
+  buildKos();S.ts=teamStats();S.absC={};S.recC={};render();conn();
 }
 async function api2(url){
   const order=[cfg.proxy,...Object.keys(PROXIES).filter(k=>k!==cfg.proxy)].filter(k=>k!=='worker'||cfg.custom);
@@ -425,6 +429,32 @@ function recent(p){
   return S.recC[p.id]=r;
 }
 function teamGames(t){return S.ts?.T[t]?.g||1}
+/* key absences per club: regulars (50%+ of minutes) with 50% or less chance of playing */
+function abs(t){
+  S.absC??={};if(S.absC[t])return S.absC[t];
+  const R={out:[],attMul:1,defMul:1},ps=Object.values(S.els).filter(p=>p.team===t),tg=teamGames(t);
+  const tx=ps.reduce((s,p)=>s+(+p.expected_goals||0)+0.5*(+p.expected_assists||0),0)||1;
+  for(const p of ps){
+    const ch=avail(p);if(ch>0.5)continue;
+    const share=p.minutes/(tg*90);if(share<0.5)continue;
+    const miss=1-ch,as=((+p.expected_goals||0)+0.5*(+p.expected_assists||0))/tx;
+    R.attMul*=1-0.5*as*miss;
+    if(p.element_type<=2)R.defMul*=1+(p.element_type===1?0.08:0.05)*miss*Math.min(1,share);
+    R.out.push({p,miss,role:as>=0.15?'key attacker':p.element_type===1?'first-choice GK':p.element_type===2?'regular defender':'regular'});
+  }
+  R.out.sort((a,b)=>(b.role==='key attacker')-(a.role==='key attacker'));
+  return S.absC[t]=R;
+}
+function load14(t,ko){const x=Date.parse(ko);return (S.kos?.[t]||[]).filter(k=>k.t<x-36e5&&k.t>=x-14*864e5).length}
+/* team-level outlook for one fixture */
+function outlook(t,f){
+  const TS=S.ts,a=TS.T[t],o=TS.T[f.opp];
+  const A=abs(t),O=abs(f.opp),iT=restInfo(t,f.ko),iO=restInfo(f.opp,f.ko);
+  const tShort=iT.before!=null&&iT.before<=3.5,oShort=iO.before!=null&&iO.before<=3.5;
+  const expFor=Math.max(0.3,a.att*A.attMul*(o.def*O.defMul/TS.LD)*(f.home?1.12:0.88)*(oShort?1.04:1)*(tShort?0.97:1));
+  const expAg=Math.max(0.4,o.att*O.attMul*(a.def*A.defMul/TS.LD)*(f.home?0.88:1.12)*(tShort?1.04:1)*(oShort?0.97:1));
+  return {t,f,a,o,A,O,iT,iO,tShort,oShort,expFor,expAg,cs:Math.exp(-expAg),loadT:load14(t,f.ko),loadO:load14(f.opp,f.ko),derby:derby(t,f.opp)};
+}
 /* expected points for one fixture, with a full breakdown */
 function xpFix(p,f){
   const TS=S.ts;if(!TS)return {xp:0};
@@ -440,9 +470,8 @@ function xpFix(p,f){
   const per90=(v,min)=>min>=90?v/min*90:0;
   const sxg=per90(+p.expected_goals||0,p.minutes),sxa=per90(+p.expected_assists||0,p.minutes);
   const xg90=rec&&rec.mins>=90?0.5*per90(rec.xg,rec.mins)+0.5*sxg:sxg,xa90=rec&&rec.mins>=90?0.5*per90(rec.xa,rec.mins)+0.5*sxa:sxa;
-  const teamExpG=tT.att*(tO.def/TS.LD)*(f.home?1.12:0.88)*(rO!=null&&rO<=3.5?1.04:1);
-  const attMul=Math.max(0.4,teamExpG)/(tT.att||LA);
-  const lamC=Math.max(0.4,tO.att*(tT.def/TS.LD)*(f.home?0.88:1.12));
+  const ol=outlook(p.team,f);
+  const teamExpG=ol.expFor,attMul=teamExpG/(tT.att||LA),lamC=ol.expAg;
   const app=2*s+(avgMin>5?0.6*(1-s):0);
   const attack=(xg90*GP[pos]+xa90*3)*m*attMul;
   const pCS=Math.exp(-lamC);
@@ -820,6 +849,74 @@ V.top=()=>{
   ${L.map((x,i)=>anaRow(x.p,i+1,null).replace('<span class="am"><b>',own.has(x.p.id)?'<span class="am"><span class="fl g">Owned</span> <b>':'<span class="am"><b>')).join('')||'<p class="empty">No players match. Raise the max price or choose All.</p>'}
   <details style="margin-top:14px"><summary>How xP is worked out</summary>${XPHELP}</details></section>`;
 };
+function olWhy(x,mode){
+  const pro=[],con=[],n=S.ts.n,on=x.o.tName,tn=x.a.tName;
+  if(mode==='att'){
+    if(x.o.defRank>=n-5)pro.push(`${on} defence ${ordinal(x.o.defRank)} of ${n}`);else if(x.o.defRank<=5)con.push(`${on} defence ${ordinal(x.o.defRank)} best`);
+    if(x.o.l6ga>=1.7)pro.push(`${on} conceded ${x.o.l6ga.toFixed(1)}/g in last 6`);
+    if(x.a.attRank<=5)pro.push(`${tn} attack ${ordinal(x.a.attRank)} best`);else if(x.a.attRank>=n-4)con.push(`${tn} attack ${ordinal(x.a.attRank)}`);
+    x.O.out.filter(o=>o.p.element_type<=2).slice(0,3).forEach(o=>pro.push(`${on} without ${o.p.web_name} (${o.role})`));
+    x.A.out.filter(o=>o.role==='key attacker').slice(0,2).forEach(o=>con.push(`${tn} without ${o.p.web_name} (${o.role})`));
+  }else{
+    if(x.o.attRank>=n-4)pro.push(`${on} attack ${ordinal(x.o.attRank)} of ${n}`);else if(x.o.attRank<=5)con.push(`${on} attack ${ordinal(x.o.attRank)} best`);
+    if(x.o.l6gf<=0.8)pro.push(`${on} scored ${x.o.l6gf.toFixed(1)}/g in last 6`);
+    if(x.a.defRank<=5)pro.push(`${tn} defence ${ordinal(x.a.defRank)} best`);else if(x.a.defRank>=n-5)con.push(`${tn} defence ${ordinal(x.a.defRank)}`);
+    x.O.out.filter(o=>o.role==='key attacker').slice(0,3).forEach(o=>pro.push(`${on} without ${o.p.web_name} (${o.role})`));
+    x.A.out.filter(o=>o.p.element_type<=2).slice(0,2).forEach(o=>con.push(`${tn} without ${o.p.web_name} (${o.role})`));
+  }
+  if(x.f.home)pro.push('Home');else con.push('Away');
+  if(x.oShort)pro.push(`${on} ${x.iO.before}d rest after ${x.iO.prevComp}`);
+  if(x.tShort)con.push(`${tn} ${x.iT.before}d rest after ${x.iT.prevComp}`);
+  if(x.loadO>=4)pro.push(`${on} played ${x.loadO} games in 14 days`);
+  if(x.loadT>=4)con.push(`${tn} played ${x.loadT} games in 14 days`);
+  if(x.iO.after!=null&&x.iO.after<=3.5&&x.iO.nextComp!=='PL')pro.push(`${on} play ${x.iO.nextComp} ${x.iO.after}d later`);
+  if(x.iT.after!=null&&x.iT.after<=3.5&&x.iT.nextComp!=='PL')con.push(`${tn} play ${x.iT.nextComp} ${x.iT.after}d later: rotation`);
+  const fm=x.o.form.join('');if(/LLL/.test(fm.slice(-3)))pro.push(`${on} lost last 3`);if(/WWW/.test(fm.slice(-3)))con.push(`${on} won last 3`);
+  if(x.derby)con.push(x.derby);
+  return {pro,con};
+}
+function oppData(){
+  const ng=nextGw(),rows=[];
+  for(const id in S.teams){const fx=tfx(+id,ng);if(!fx.length)continue;
+    const ol=fx.map(f=>outlook(+id,f));
+    rows.push({id:+id,ol,expFor:ol.reduce((s,x)=>s+x.expFor,0),expAg:ol.reduce((s,x)=>s+x.expAg,0),cs:ol.reduce((s,x)=>s+x.cs,0),dbl:ol.length>1});
+  }
+  const blank=Object.keys(S.teams).map(Number).filter(id=>!tfx(id,ng).length);
+  return {rows,blank,ng};
+}
+function picksOf(id,types){
+  const ng=nextGw();
+  return Object.values(S.els).filter(p=>p.team===id&&types.includes(p.element_type)&&avail(p)>=0.75&&p.minutes>0).map(p=>({p,v:expGw(p,ng,true)})).sort((a,b)=>b.v-a.v).slice(0,3);
+}
+function oppCard(r,mode,rank){
+  const x=r.ol[0],w=olWhy(x,mode),name=S.teams[r.id].name;
+  const big=mode==='att'?`${r.expFor.toFixed(2)}<span>exp. goals</span>`:mode==='def'?`${Math.round(r.cs*100)}%<span>clean sheet${r.dbl?'s (sum)':''}</span>`:`${r.expFor.toFixed(1)}–${r.expAg.toFixed(1)}<span>exp. score</span>`;
+  const types=mode==='att'?[3,4]:mode==='def'?[1,2]:[1,2,3,4];
+  const pk=mode==='avoid'?[]:picksOf(r.id,types);
+  return `<div class="oc ${mode}"><div class="och"><span class="rk">${rank}</span><span class="ak">${shirt(r.id,false)}</span><div><b>${esc(name)}</b><br><span class="small">${r.ol.map(x=>chip(x.f)).join('')} vs ${esc(r.ol.map(x=>x.o.tName).join(' & '))}${r.dbl?' <span class="fl g">Double</span>':''}</span></div><div class="ob">${big}</div></div>
+   <div class="pc2"><ul class="pro">${w.pro.slice(0,5).map(s=>`<li>${esc(s)}</li>`).join('')}</ul><ul class="con">${w.con.slice(0,4).map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>
+   ${pk.length?`<div class="small"><span class="mute">Best picks:</span> ${pk.map(z=>`<button class="pl" data-p="${z.p.id}">${esc(z.p.web_name)}</button> <span class="tag">${POS[z.p.element_type]} ${money(z.p.now_cost)} · ${z.v.toFixed(1)} xP</span>`).join(' · ')}</div>`:''}</div>`;
+}
+V.opponents=()=>{
+  const {rows,blank,ng}=oppData(),N=+(cfg.oppN||5);
+  const att=[...rows].sort((a,b)=>b.expFor-a.expFor),def=[...rows].sort((a,b)=>b.cs-a.cs);
+  const score=r=>r.expFor-r.expAg;const avoid=[...rows].sort((a,b)=>score(a)-score(b));
+  const mine=new Set((squad()||[]).map(k=>k.p.team));
+  const tbl=[...rows].sort((a,b)=>score(b)-score(a));
+  return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Opponent outlook · GW${ng}</h2><button class="btn alt" id="anaRefresh">Refresh</button></div>
+  <p class="small mute">Each club's expected goals for and against this gameweek. Built from attack and defence ratings, home or away, rest days and games in the last 14 days (all competitions where available), European or cup games right after, and regulars ruled out on both sides. Doubles add both games.</p>
+  ${blank.length?`<p><span class="fl r">Blank GW${ng}</span> ${blank.map(id=>esc(S.teams[id].name)).join(', ')}</p>`:''}</section>
+  <div class="grid" style="margin-top:16px">
+   <section class="card"><h2>Target for goals</h2><p class="small mute">Most expected goals: pick their attackers.</p>${att.slice(0,N).map((r,i)=>oppCard(r,'att',i+1)).join('')}</section>
+   <section class="card"><h2>Target for clean sheets</h2><p class="small mute">Highest clean-sheet chance: pick their defenders and goalkeeper.</p>${def.slice(0,N).map((r,i)=>oppCard(r,'def',i+1)).join('')}</section>
+   <section class="card"><h2>Avoid this week</h2><p class="small mute">Worst expected goal difference: think twice before starting or captaining their players.</p>${avoid.slice(0,N).map((r,i)=>oppCard(r,'avoid',i+1)).join('')}</section>
+  </div>
+  <section class="card" style="margin-top:16px"><h2>All clubs · GW${ng}</h2>
+   <div class="scroll"><table><thead><tr><th>Club</th><th>Opponent</th><th class="n">Exp. for</th><th class="n">Exp. against</th><th class="n">CS %</th><th>Rest (own / opp)</th><th class="n">Games in 14d</th><th>Out (own / opp)</th></tr></thead><tbody>
+   ${tbl.map(r=>{const x=r.ol[0];const sh=v=>v==null?'–':`<span class="${v<=3.5?'bad':''}">${v}d</span>`;return `<tr class="${mine.has(r.id)?'mine':''}"><td><button class="pl" data-t="${r.id}">${esc(S.teams[r.id].name)}</button></td><td>${r.ol.map(x=>chip(x.f)).join('')}</td><td class="n"><b>${r.expFor.toFixed(2)}</b></td><td class="n">${r.expAg.toFixed(2)}</td><td class="n">${Math.round(r.cs*100)}</td><td>${sh(x.iT.before)} / ${sh(x.iO.before)}</td><td class="n">${x.loadT} / ${x.loadO}</td><td class="small">${x.A.out.length} / ${x.O.out.length}</td></tr>`}).join('')}
+   </tbody></table></div>
+   <p class="small mute">Sorted by expected goal difference. "Out" counts regulars (50%+ of minutes) with 50% or less chance of playing. A missing key attacker cuts his club's expected goals by half his share of their xG + xA. A missing goalkeeper or regular defender adds 5–8% to goals expected against. Green bar = clubs you own players from.</p></section>`;
+};
 V.fixtures=()=>{
   const H=cfg.horizon,g=gwList(H),m=cfg.fxMode;
   const mine=new Set((squad()||[]).map(k=>k.p.team));
@@ -1066,15 +1163,17 @@ function ics(){
 }
 
 /* ---------- router & events ---------- */
-const VIEWS=['desk','squad','top','fixtures','players','clubs','setup'];
+const VIEWS=['desk','squad','top','opponents','fixtures','players','clubs','setup'];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'desk'}
 function render(){
   const v=view();
   document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const cur=$('#nav a[aria-current]');if(cur){const n=$('#nav');n.scrollLeft=cur.offsetLeft-(n.clientWidth-cur.offsetWidth)/2}
   if(!S.events.length){$('#app').innerHTML='<p class="empty">Loading FPL data…</p>';return}
   $('#app').innerHTML=V[v]();
   if(v==='players')playersTable();
   const sq=squad();
+  if(v==='opponents'){const {rows}=oppData(),N=+(cfg.oppN||5);const ids=[...[...rows].sort((a,b)=>b.expFor-a.expFor).slice(0,N).flatMap(r=>picksOf(r.id,[3,4])),...[...rows].sort((a,b)=>b.cs-a.cs).slice(0,N).flatMap(r=>picksOf(r.id,[1,2]))].map(z=>z.p.id);analyse([...new Set(ids)])}
   if(v==='top')analyse([...new Set([...topList().slice(0,25).map(x=>x.p.id),...(sq||[]).map(k=>k.p.id)])]);
   else if((v==='squad'||v==='desk')&&sq)analyse(sq.map(k=>k.p.id));
   progress();
