@@ -364,21 +364,35 @@ function teamByName(n){
   return null;
 }
 const ymd=d=>d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,'0')+String(d.getUTCDate()).padStart(2,'0');
-async function loadExtra(){
-  const from=new Date(Date.now()-28*864e5),to=new Date(Date.now()+56*864e5),range=ymd(from)+'-'+ymd(to);
-  const out=[],by={};let errs=[];S.extraInfo={...S.extraInfo,loading:true};if(view()==='setup')render();
+async function loadExtra(force){
+  const from=Date.now()-28*864e5,to=Date.now()+56*864e5;
+  const cached=LS.get('extra',null);
+  if(!force&&cached&&Date.now()-cached.at<6*36e5&&cached.season===S.events[0]?.deadline_time){applyExtra(cached.out,cached.by,cached.err);return}
+  S.extraInfo={...S.extraInfo,loading:true};if(view()==='setup')render();
+  const out=[],by={},errs=[],jobs=[];
   await Promise.all(COMPS.map(async([slug,lab])=>{
     try{
-      const j=await api2(ESPN+slug+'/scoreboard?dates='+range+'&limit=500');
-      for(const ev of j.events||[]){
-        const c=ev.competitions?.[0],t=Date.parse(ev.date||c?.date);if(!c||!t)continue;
-        const cs=c.competitors||[];
-        for(const x of cs){const id=teamByName(x.team?.displayName)||teamByName(x.team?.shortDisplayName)||teamByName(x.team?.name);
-          if(!id)continue;const o=cs.find(y=>y!==x);out.push({team:id,t,comp:lab,opp:o?.team?.shortDisplayName||o?.team?.displayName||'',home:x.homeAway==='home'});by[lab]=(by[lab]||0)+1}
-      }
+      const j=await api2(ESPN+slug+'/teams');
+      const teams=(j.sports?.[0]?.leagues?.[0]?.teams||[]).map(x=>x.team).filter(Boolean);
+      for(const t of teams){const id=teamByName(t.displayName)||teamByName(t.shortDisplayName)||teamByName(t.name);if(id)jobs.push({slug,lab,espn:t.id,id})}
     }catch(e){errs.push(lab+': '+(e.message||e))}
   }));
-  S.extra=out;S.extraInfo={ok:errs.length<COMPS.length,n:out.length,by,err:errs.join('; ')};
+  const urls=[];jobs.forEach(j=>{urls.push([j,ESPN+j.slug+'/teams/'+j.espn+'/schedule']);urls.push([j,ESPN+j.slug+'/teams/'+j.espn+'/schedule?fixture=true'])});
+  let k=0;const seen=new Set();
+  const work=async()=>{while(k<urls.length){const [j,u]=urls[k++];
+    try{const r=await api2(u);
+      for(const ev of r.events||[]){const c=ev.competitions?.[0],t=Date.parse(ev.date||c?.date);if(!t||t<from||t>to)continue;
+        const key=j.id+'-'+t;if(seen.has(key))continue;seen.add(key);
+        const cs=c?.competitors||[],me=cs.find(x=>String(x.team?.id||x.id)===String(j.espn)),o=cs.find(x=>x!==me);
+        out.push({team:j.id,t,comp:j.lab,opp:o?.team?.shortDisplayName||o?.team?.displayName||'',home:me?.homeAway==='home'});by[j.lab]=(by[j.lab]||0)+1}
+    }catch(e){}}};
+  await Promise.all(Array.from({length:Math.min(6,urls.length)},work));
+  const err=errs.join('; ');
+  if(out.length||errs.length<COMPS.length)LS.set('extra',{at:Date.now(),season:S.events[0]?.deadline_time,out,by,err});
+  applyExtra(out,by,err);
+}
+function applyExtra(out,by,err){
+  S.extra=out;S.extraInfo={ok:Object.keys(by).length>0||!err,n:out.length,by,err};
   buildKos();S.ts=teamStats();S.recC={};render();conn();
 }
 async function api2(url){
@@ -948,7 +962,7 @@ V.setup=()=>`<div class="grid">
   </section>
   <section class="card"><h2>Data connection</h2>
    <div id="connBox">${connDetail()}</div>
-   <p class="small"><b>Other competitions (for rest days):</b> ${S.extraInfo.loading?'<span class="mute">loading… (can take up to a minute if relays are slow)</span>':S.extraInfo.ok?`<span class="ok">loaded</span> · ${S.extraInfo.n} club games (${Object.entries(S.extraInfo.by).map(([k,v])=>esc(k)+' '+v).join(', ')||'none in window'})${S.extraInfo.demo?' · sample':''}`:`<span class="bad">not available</span> · rest days use Premier League games only. ${S.extraInfo.err?esc(S.extraInfo.err)+'. ':''}Update your Worker with the code below to fix this.`}</p>
+   <p class="small"><b>Other competitions (for rest days):</b> ${S.extraInfo.loading?'<span class="mute">loading… (can take up to a minute if relays are slow)</span>':S.extraInfo.ok?`<span class="ok">loaded</span> · ${S.extraInfo.n} club games (${Object.entries(S.extraInfo.by).map(([k,v])=>esc(k)+' '+v).join(', ')||'none in window'})${S.extraInfo.demo?' · sample':''}`:`<span class="bad">not available</span> · rest days use Premier League games only. ${S.extraInfo.err?esc(S.extraInfo.err)+'. ':''}Tap Refresh data to retry.`}</p>
    <div class="row" style="margin:6px 0 14px"><button class="btn alt" id="testR">Test all relays</button></div>
    <div id="testOut"></div>
    <p class="small">The FPL site does not let other web pages read its data directly, so requests go through a relay. Public relays are free but sometimes down. The app tries the next one automatically.</p>
@@ -1076,7 +1090,7 @@ document.addEventListener('click',async e=>{
     else if(a==='cap'||a==='vc'){setRole(id,a==='cap'?'is_captain':'is_vice_captain');$('#dlg').close();render()}
     else if(a==='tr'){doTransfer(+t.dataset.o,+t.dataset.i);render()}
     return}
-  if(t.id==='anaRefresh'){load();return}
+  if(t.id==='anaRefresh'){LS.set('extra',null);load();return}
   if(t.dataset.pm){PF.mode=t.dataset.pm;LS.set('pf',PF);render();return}
   if(t.id==='pMore'){pShow+=20;playersTable();return}
   if(t.dataset.tp){TP[t.dataset.tp]=t.dataset.v;LS.set('tp',TP);render();return}
@@ -1094,7 +1108,7 @@ document.addEventListener('click',async e=>{
     cfg.teamId=$('#tid').value.trim().replace(/\D/g,'');cfg.horizon=+$('#hz').value;cfg.proxy=$('#px').value;cfg.custom=$('#cw').value.trim();
     cfg.remindH=[...document.querySelectorAll('[data-rh]:checked')].map(x=>+x.dataset.rh).sort((a,b)=>b-a);if(!cfg.remindH.length)cfg.remindH=[24];
     save();load();return}
-  if(t.id==='reload'){load();return}
+  if(t.id==='reload'){LS.set('extra',null);load();return}
   if(t.id==='testR'){
     const out=$('#testOut');t.disabled=true;
     const keys=Object.keys(PROXIES).filter(k=>k!=='worker'||cfg.custom);
