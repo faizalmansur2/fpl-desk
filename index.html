@@ -193,8 +193,9 @@ const LS={get(k,d){try{const v=localStorage.getItem('fpldesk.'+k);return v==null
 const cfg=Object.assign({teamId:'',proxy:'worker',custom:'https://super-hat-1bcd.faizal-mansur2.workers.dev',horizon:5,remindH:[24,2],notify:false,fxMode:'fdr',fxSort:'easy',sqView:'pitch',pInfo:'fx'},LS.get('cfg',{}));
 const save=()=>LS.set('cfg',cfg);
 const BASE='https://fantasy.premierleague.com/api/';
+const ESPN='https://site.api.espn.com/apis/site/v2/sports/soccer/';
 const PROXIES={
-  worker:{name:'My Cloudflare Worker (most reliable)',short:'your Worker',f:u=>cfg.custom.replace(/\/+$/,'')+'/'+u.slice(BASE.length)},
+  worker:{name:'My Cloudflare Worker (most reliable)',short:'your Worker',f:u=>cfg.custom.replace(/\/+$/,'')+(u.startsWith(ESPN)?'/espn/'+u.slice(ESPN.length):'/'+u.slice(BASE.length))},
   corsproxy:{name:'corsproxy.io (public)',short:'corsproxy.io',f:u=>'https://corsproxy.io/?url='+encodeURIComponent(u)},
   allorigins:{name:'allorigins.win (public)',short:'allorigins.win',f:u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)},
   codetabs:{name:'codetabs.com (public)',short:'codetabs.com',f:u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)},
@@ -278,8 +279,10 @@ async function load(){
     try{await loadTeam()}catch(e){S.err='Could not load team ID '+cfg.teamId+'. Check the number in Setup.'}
     S.updated=new Date();
     banner(S.err?S.err:'');S.err='';
+    loadExtra();
   }catch(e){
     const d=demo();S.demo=true;setData(d.b,d.f);S.entry=d.entry;S.picks=d.picks;S.updated=new Date();
+    S.extra=demoExtra();S.extraInfo={ok:true,n:S.extra.length,by:{UCL:S.extra.length},err:'',demo:true};buildKos();S.ts=teamStats();
     banner('<b>Sample data with fictional players.</b> Live FPL data could not be reached from here ('+esc(e.message||e)+'). Live data works when this page is hosted on GitHub Pages or opened from a file. If public proxies fail, add your own free Cloudflare Worker in Setup.');
   }
   S.loading=false;
@@ -346,8 +349,53 @@ function teamStats(){
   leagueTable().forEach((r,i)=>{if(T[r.id])T[r.id].pos=i+1});
   return {T,LA,LD,n:list.length};
 }
-function buildKos(){S.kos={};for(const f of S.fx){if(!f.kickoff_time)continue;const t=Date.parse(f.kickoff_time);(S.kos[f.team_h]??=[]).push(t);(S.kos[f.team_a]??=[]).push(t)}for(const k in S.kos)S.kos[k].sort((a,b)=>a-b)}
-function restDays(team,ko){const t=Date.parse(ko),a=S.kos?.[team]||[];let prev=null;for(const x of a){if(x<t)prev=x;else break}return prev==null?null:Math.round((t-prev)/864e5*10)/10}
+/* other competitions (UCL, UEL, UECL, FA Cup, League Cup) from ESPN's public feed: dates only */
+const COMPS=[['uefa.champions','UCL'],['uefa.europa','UEL'],['uefa.europa.conf','UECL'],['eng.fa','FA Cup'],['eng.league_cup','EFL Cup']];
+S.extra=[];S.extraInfo={ok:false,n:0,by:{},err:'not loaded'};
+const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/\b(fc|afc|cf)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const ALIAS={ARS:['arsenal'],AVL:['aston villa'],BOU:['bournemouth'],BRE:['brentford'],BHA:['brighton','brighton and hove albion'],BUR:['burnley'],CHE:['chelsea'],CRY:['crystal palace'],EVE:['everton'],FUL:['fulham'],LEE:['leeds','leeds united'],LIV:['liverpool'],MCI:['manchester city','man city'],MUN:['manchester united','man united','man utd'],NEW:['newcastle','newcastle united'],NFO:['nottingham forest','nottm forest','nott m forest'],SUN:['sunderland'],TOT:['tottenham','tottenham hotspur','spurs'],WHU:['west ham','west ham united'],WOL:['wolves','wolverhampton','wolverhampton wanderers'],LEI:['leicester','leicester city'],SOU:['southampton'],IPS:['ipswich','ipswich town'],SHU:['sheffield united','sheffield utd'],LUT:['luton','luton town'],WAT:['watford'],NOR:['norwich','norwich city'],MID:['middlesbrough'],COV:['coventry','coventry city'],WBA:['west brom','west bromwich albion'],SHW:['sheffield wednesday'],HUL:['hull','hull city']};
+function teamByName(n){
+  const k=norm(n);if(!k)return null;
+  for(const t of Object.values(S.teams)){const names=[norm(t.name),...(ALIAS[t.short_name]||[]).map(norm)];if(names.includes(k))return t.id}
+  return null;
+}
+const ymd=d=>d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,'0')+String(d.getUTCDate()).padStart(2,'0');
+async function loadExtra(){
+  const from=new Date(Date.now()-28*864e5),to=new Date(Date.now()+56*864e5),range=ymd(from)+'-'+ymd(to);
+  const out=[],by={};let errs=[];
+  await Promise.all(COMPS.map(async([slug,lab])=>{
+    try{
+      const j=await api2(ESPN+slug+'/scoreboard?dates='+range+'&limit=500');
+      for(const ev of j.events||[]){
+        const c=ev.competitions?.[0],t=Date.parse(ev.date||c?.date);if(!c||!t)continue;
+        const cs=c.competitors||[];
+        for(const x of cs){const id=teamByName(x.team?.displayName)||teamByName(x.team?.shortDisplayName)||teamByName(x.team?.name);
+          if(!id)continue;const o=cs.find(y=>y!==x);out.push({team:id,t,comp:lab,opp:o?.team?.shortDisplayName||o?.team?.displayName||'',home:x.homeAway==='home'});by[lab]=(by[lab]||0)+1}
+      }
+    }catch(e){errs.push(lab+': '+(e.message||e))}
+  }));
+  S.extra=out;S.extraInfo={ok:errs.length<COMPS.length,n:out.length,by,err:errs.join('; ')};
+  buildKos();S.ts=teamStats();S.recC={};render();conn();
+}
+async function api2(url){
+  const order=[cfg.proxy,...Object.keys(PROXIES).filter(k=>k!==cfg.proxy)].filter(k=>k!=='worker'||cfg.custom);
+  let last;for(const k of order){try{return await tryRelay(k,url)}catch(e){last=e}}throw last||new Error('unreachable');
+}
+function buildKos(){
+  S.kos={};
+  const add=(team,t,comp,opp,home)=>(S.kos[team]??=[]).push({t,comp,opp,home});
+  for(const f of S.fx){if(!f.kickoff_time)continue;const t=Date.parse(f.kickoff_time);add(f.team_h,t,'PL',f.team_a,true);add(f.team_a,t,'PL',f.team_h,false)}
+  for(const e of S.extra||[])if(!(S.kos[e.team]||[]).some(x=>Math.abs(x.t-e.t)<6*36e5))add(e.team,e.t,e.comp,e.opp,e.home);
+  for(const k in S.kos)S.kos[k].sort((a,b)=>a.t-b.t);
+}
+function restInfo(team,ko){
+  const t=Date.parse(ko),a=S.kos?.[team]||[];let prev=null,next=null;
+  for(const x of a){if(x.t<t-36e5)prev=x;else if(x.t>t+36e5){next=x;break}}
+  const d=x=>Math.round(Math.abs(x.t-t)/864e5*10)/10;
+  return {before:prev?d(prev):null,prevComp:prev?.comp,after:next?d(next):null,nextComp:next?.comp};
+}
+function restDays(team,ko){return restInfo(team,ko).before}
+const oppName=x=>typeof x==='number'?(S.teams[x]?.short_name||''):x;
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:n%10]||'th');
 function recent(p){
   S.recC??={};if(S.recC[p.id]!==undefined)return S.recC[p.id];
@@ -366,9 +414,11 @@ function xpFix(p,f){
   const rec=recent(p),pos=p.element_type,LA=TS.LA;
   const seasonMin=p.minutes/(teamGames(p.team)*90);
   const avgMin=rec&&rec.n?rec.mins/rec.n:Math.min(90,seasonMin*90);
-  const rT=restDays(p.team,f.ko),rO=restDays(f.opp,f.ko);
-  let m=Math.min(1,avgMin/90);if(rT!=null&&rT<=3.5)m*=0.92;
-  const s=Math.max(0,Math.min(1,(avgMin-20)/60))*(rT!=null&&rT<=3.5?0.92:1);
+  const iT=restInfo(p.team,f.ko),iO=restInfo(f.opp,f.ko),rT=iT.before,rO=iO.before;
+  const big=iT.after!=null&&iT.after<=3.5&&iT.nextComp&&iT.nextComp!=='PL';
+  const rot=(rT!=null&&rT<=3.5?0.92:1)*(big?0.95:1);
+  let m=Math.min(1,avgMin/90)*rot;
+  const s=Math.max(0,Math.min(1,(avgMin-20)/60))*rot;
   const per90=(v,min)=>min>=90?v/min*90:0;
   const sxg=per90(+p.expected_goals||0,p.minutes),sxa=per90(+p.expected_assists||0,p.minutes);
   const xg90=rec&&rec.mins>=90?0.5*per90(rec.xg,rec.mins)+0.5*sxg:sxg,xa90=rec&&rec.mins>=90?0.5*per90(rec.xa,rec.mins)+0.5*sxa:sxa;
@@ -388,7 +438,7 @@ function xpFix(p,f){
   const rate=rec&&rec.n?rec.pts/rec.n:(+p.points_per_game||0);
   const form=rate*(0.5+0.5*attMul);
   const xp=Math.max(0,0.7*model+0.3*form);
-  return {xp,model,form,app,attack,cs,gc,saves,bonus,teamExpG,lamC,pCS,attMul,m,s,avgMin,rT,rO,tT,tO,rec,derby:derby(p.team,f.opp)};
+  return {xp,model,form,app,attack,cs,gc,saves,bonus,teamExpG,lamC,pCS,attMul,m,s,avgMin,rT,rO,iT,iO,big,tT,tO,rec,derby:derby(p.team,f.opp)};
 }
 function expGw(p,g,first){
   const a=first?avail(p):(1+avail(p))/2;
@@ -514,10 +564,16 @@ function reasons(p,f,x){
   if(pos>=3||pos===2&&x.attack>1){if(o.defRank>=n-5)pro.push(`${o.tName} defence ${ordinal(o.defRank)} of ${n}: easy to score against`);else if(o.defRank<=5)con.push(`${o.tName} defence ${ordinal(o.defRank)} best of ${n}`)}
   if(pos<=2){if(x.pCS>=0.4)pro.push(`Clean sheet chance ${Math.round(x.pCS*100)}%`);else if(x.pCS<0.2)con.push(`Clean sheet chance only ${Math.round(x.pCS*100)}%`);if(o.attRank<=5)con.push(`${o.tName} attack ${ordinal(o.attRank)} best`);else if(o.attRank>=n-4)pro.push(`${o.tName} attack weak (${ordinal(o.attRank)})`)}
   if(o.cTot>=5&&pos>1){const sh=o.cpos[pos]/o.cTot;if(sh>=({2:.2,3:.45,4:.45})[pos])pro.push(`${o.tName} concede ${Math.round(sh*100)}% of goals to ${POS[pos]}s`)}
-  if(x.rT!=null&&x.rT<=3.5)con.push(`${t.tName} only ${x.rT} days rest: rotation risk`);
-  if(x.rO!=null&&x.rO<=3.5)pro.push(`${o.tName} only ${x.rO} days rest`);
+  if(x.rT!=null&&x.rT<=3.5)con.push(`${t.tName} only ${x.rT} days rest after ${x.iT.prevComp}: rotation risk`);
+  if(x.big)con.push(`${t.tName} play ${x.iT.nextComp} ${x.iT.after} days later: may rest players`);
+  if(x.rO!=null&&x.rO<=3.5)pro.push(`${o.tName} only ${x.rO} days rest after ${x.iO.prevComp}`);
+  if(x.iO.after!=null&&x.iO.after<=3.5&&x.iO.nextComp!=='PL')pro.push(`${o.tName} have ${x.iO.nextComp} ${x.iO.after} days later: may rotate`);
   if(x.derby)con.push(x.derby+': form matters less');
   return {pro:pro.filter(Boolean),con};
+}
+function restTxt(team,i,w){
+  const d=w==='before'?i.before:i.after,c=w==='before'?i.prevComp:i.nextComp,short=d!=null&&d<=3.5;
+  return `${esc(S.teams[team]?.short_name)}: ${d!=null?`<b class="${short?'bad':''}">${d} days</b> ${w==='before'?'after':'until'} ${esc(c)}`:'–'}`;
 }
 function fixtureHtml(p,f){
   const x=xpFix(p,f),o=x.tO,t=x.tT,TS=S.ts,n=TS.n,pos=p.element_type;
@@ -536,7 +592,8 @@ function fixtureHtml(p,f){
     <tr><th>Their defence</th><td>${ordinal(o.defRank)} of ${n} ${o.defRank>=n-5?'<b class="ok">(weak)</b>':o.defRank<=5?'<b class="bad">(strong)</b>':''}</td></tr>
     <tr><th>Their attack</th><td>${ordinal(o.attRank)} of ${n} ${o.attRank<=5?'<b class="bad">(dangerous)</b>':o.attRank>=n-4?'<b class="ok">(blunt)</b>':''}</td></tr>
     ${cp?`<tr><th>They concede to</th><td>${cp}</td></tr>`:''}
-    <tr><th>Rest before game</th><td>${esc(S.teams[p.team]?.short_name)} ${x.rT!=null?x.rT+' days':'–'} · ${esc(S.teams[f.opp]?.short_name)} ${x.rO!=null?x.rO+' days':'–'}</td></tr>
+    <tr><th>Rest before game</th><td>${restTxt(p.team,x.iT,'before')}<br>${restTxt(f.opp,x.iO,'before')}${S.extraInfo.ok?'':' <span class="mute">(Premier League only)</span>'}</td></tr>
+    <tr><th>Next game after</th><td>${restTxt(p.team,x.iT,'after')}<br>${restTxt(f.opp,x.iO,'after')}</td></tr>
     <tr><th>Earlier this season</th><td>${prev.length?prev.map(r=>`GW${r.ev} ${r.home?'H':'A'} ${r.gf}–${r.ga}`).join(', '):'Not met yet'}${h2hP.length?` · ${esc(p.web_name)}: ${h2hP.map(h=>h.total_points+' pts').join(', ')}`:''}</td></tr>
     <tr><th>Model</th><td>${esc(S.teams[p.team]?.short_name)} expected goals ${x.teamExpG.toFixed(2)} · ${esc(S.teams[f.opp]?.short_name)} ${x.lamC.toFixed(2)} · clean sheet ${Math.round(x.pCS*100)}%</td></tr>
     <tr><th>xP breakdown</th><td>play ${x.app.toFixed(1)} · attack ${x.attack.toFixed(1)}${pos<=3?` · CS ${x.cs.toFixed(1)}`:''}${pos<=2?` · conceded ${x.gc.toFixed(1)}`:''}${pos===1?` · saves ${x.saves.toFixed(1)}`:''} · bonus ${x.bonus.toFixed(1)} → model ${x.model.toFixed(1)}; recent-form check ${x.form.toFixed(1)}</td></tr>
@@ -552,7 +609,7 @@ function analysisHtml(p){
 function anaRow(p,rank,k){
   const ng=nextGw(),xp=expGw(p,ng,true),r=recent(p),fx=tfx(p.team,ng);
   const f0=fx[0],x=f0?xpFix(p,f0):null,R=f0?reasons(p,f0,x):{pro:[],con:[]};
-  const tags=[];if(x?.derby)tags.push(['a','Derby']);if(x&&x.rT!=null&&x.rT<=3.5)tags.push(['a',x.rT+'d rest']);if(fx.length>1)tags.push(['g','Double']);
+  const tags=[];if(x?.derby)tags.push(['a','Derby']);if(x&&x.rT!=null&&x.rT<=3.5)tags.push(['a',x.rT+'d rest ('+x.iT.prevComp+')']);if(x?.big)tags.push(['a',x.iT.nextComp+' next']);if(fx.length>1)tags.push(['g','Double']);
   const lvl=flags(p).find(f=>f[0]==='r')||flags(p).find(f=>/Doubtful/.test(f[1]));if(lvl)tags.unshift([lvl[0],lvl[1]]);
   const one=[...R.pro.slice(0,1).map(s=>'+ '+s),...R.con.slice(0,1).map(s=>'− '+s)].join('  ');
   return `<details class="ar"><summary>
@@ -570,7 +627,7 @@ const XPHELP=`<div class="small"><p>Expected points (xP) per fixture = 70% under
 <p><b>Underlying model.</b> Expected minutes come from his last 3 games (season if no history), cut 8% if his team has 3.5 days rest or less. Team goals expected = his team's attack × opponent's defence ÷ league average, ×1.12 at home or ×0.88 away. Attack and defence each blend season xG with goals over the last 6 games. His attack points = (xG per 90 × goal points + xA per 90 × 3), using half last-3 and half season rates, scaled by that team-goals ratio. Clean-sheet chance = e^(−opponent expected goals). Goalkeepers and defenders lose 0.5 per goal expected against. Goalkeepers add saves. Bonus uses season and recent bonus per game.</p>
 <p><b>Recent-form check.</b> Points per game over his last 3 games, scaled for fixture difficulty. This picks up things the model doesn't see, like defensive-contribution points and penalties.</p>
 <p><b>Then:</b> × chance of playing. Double gameweeks add both games.</p>
-<p><b>Limits:</b> rest days only count Premier League games, since cup and European games aren't in the FPL feed. Head-to-head is this season only. Derbies are flagged but not adjusted. It ranks options; it can't predict red cards or team news after the last refresh.</p></div>`;
+<p><b>Limits:</b> rest days include Champions League, Europa League, Conference League, FA Cup and League Cup dates from ESPN's public feed when it is reachable (status in Setup); otherwise Premier League only. Short rest before a game cuts expected minutes 8%; a European or cup game 3.5 days or fewer after cuts 5%. Head-to-head is this season only. Derbies are flagged but not adjusted. It ranks options; it can't predict red cards or team news after the last refresh.</p></div>`;
 const TP=Object.assign({pos:'',max:'',own:false},LS.get('tp',{}));
 function topList(){
   const ng=nextGw(),own=new Set((squad()||[]).map(k=>k.p.id));
@@ -831,13 +888,16 @@ V.clubs=()=>{
    </tbody></table></div></section></div>`;
 };
 
-const WORKER=`// Cloudflare Worker: free CORS relay for the FPL API
+const WORKER=`// Cloudflare Worker: free CORS relay for the FPL API (+ ESPN fixtures for rest days)
 export default {
   async fetch(req) {
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     const u = new URL(req.url);
-    const target = "https://fantasy.premierleague.com/api" + u.pathname + u.search;
+    // /espn/... -> ESPN public soccer feed (other competitions' dates); everything else -> FPL API
+    const target = u.pathname.startsWith("/espn/")
+      ? "https://site.api.espn.com/apis/site/v2/sports/soccer/" + u.pathname.slice(6) + u.search
+      : "https://fantasy.premierleague.com/api" + u.pathname + u.search;
     const r = await fetch(target, { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 300, cacheEverything: true } });
     const h = new Headers(r.headers);
     for (const [k, v] of Object.entries(cors)) h.set(k, v);
@@ -856,6 +916,7 @@ V.setup=()=>`<div class="grid">
   </section>
   <section class="card"><h2>Data connection</h2>
    <div id="connBox">${connDetail()}</div>
+   <p class="small"><b>Other competitions (for rest days):</b> ${S.extraInfo.ok?`<span class="ok">loaded</span> · ${S.extraInfo.n} club games (${Object.entries(S.extraInfo.by).map(([k,v])=>esc(k)+' '+v).join(', ')||'none in window'})${S.extraInfo.demo?' · sample':''}`:`<span class="bad">not available</span> · rest days use Premier League games only. ${S.extraInfo.err?esc(S.extraInfo.err)+'. ':''}Update your Worker with the code below to fix this.`}</p>
    <div class="row" style="margin:6px 0 14px"><button class="btn alt" id="testR">Test all relays</button></div>
    <div id="testOut"></div>
    <p class="small">The FPL site does not let other web pages read its data directly, so requests go through a relay. Public relays are free but sometimes down. The app tries the next one automatically.</p>
@@ -1087,6 +1148,11 @@ function demo(){
   const picks={active_chip:null,entry_history:{event:NG-1,points:61,bank:15,value:all.reduce((s,e)=>s+e.now_cost,0)},picks:all.map((e,i)=>({element:e.id,position:i+1,multiplier:i<11?(i===capI?2:1):0,is_captain:i===capI,is_vice_captain:i===(capI===1?2:1)}))};
   const entry={name:'Sample XI',player_first_name:'Sample',player_last_name:'Manager',summary_overall_rank:184233,summary_event_points:61,summary_overall_points:1004};
   return {b:{teams,elements:els,events},f,entry,picks};
+}
+function demoExtra(){
+  const nd=S.events.find(e=>e.is_next);if(!nd)return[];const t0=Date.parse(nd.deadline_time);
+  const by=c=>Object.values(S.teams).find(t=>t.short_name===c)?.id;
+  return [['ARS',-3,'Inter'],['LIV',-2.5,'PSV'],['MCI',4,'Real Madrid'],['CHE',3,'Betis'],['AVL',-3,'Roma'],['NEW',3,'Benfica']].filter(r=>by(r[0])).map(([c,d,o])=>({team:by(c),t:t0+3*36e5+d*864e5,comp:d>0&&c==='CHE'?'UECL':'UCL',opp:o,home:true}));
 }
 function demoSummary(p){
   let s=p.id*7919;const R=()=>(s=(s*16807)%2147483647)/2147483647;
