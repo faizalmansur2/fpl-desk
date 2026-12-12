@@ -62,7 +62,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
     </div>
   </div>
   <div class="wrap"><nav id="nav">
-    <a href="#desk">This gameweek</a><a href="#squad">My squad</a><a href="#fixtures">Fixtures</a><a href="#players">Players</a><a href="#clubs">Clubs</a><a href="#setup">Setup</a>
+    <a href="#desk">This gameweek</a><a href="#squad">My squad</a><a href="#top">Top 10</a><a href="#fixtures">Fixtures</a><a href="#players">Players</a><a href="#clubs">Clubs</a><a href="#setup">Setup</a>
   </nav></div>
 </header>
 
@@ -107,7 +107,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .seg button[aria-pressed=true]{background:var(--pl);color:#fff}
 .mine td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
 .form{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;font-size:12px;font-weight:800;color:#fff;margin-right:2px}
-.kv th{width:42%;font-size:14px;color:var(--mute);white-space:normal}.kv td{white-space:normal;font-size:14px}
+.kv th{width:36%;font-size:14px;color:var(--mute);white-space:normal}.kv td{white-space:normal;font-size:14px}
 .ok{color:var(--ok);font-weight:700}.bad{color:var(--hot);font-weight:700}
 .conn-note.g{color:var(--ok)}.conn-note.a{color:var(--amb)}.conn-note.r{color:var(--hot)}
 .sqstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -142,6 +142,28 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .pk{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;color:inherit;min-height:56px}
 .pk:hover:not([disabled]){background:var(--bg)}.pk[disabled]{opacity:.5;cursor:default}
 .pk .kit{width:36px}.pkr{text-align:right;font-size:13px;color:var(--mute)}
+.sqwrap{display:grid;gap:16px}
+@media(min-width:980px){.sqwrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.anap{max-height:calc(100vh - 40px);overflow:auto;position:sticky;top:16px}}
+.ar{border-bottom:1px solid var(--line)}
+.ar summary{display:grid;grid-template-columns:22px 34px minmax(0,1fr) 52px;gap:8px;align-items:center;padding:10px 0;list-style:none;cursor:pointer}
+.ar summary::-webkit-details-marker{display:none}
+.rk{font:800 18px "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
+.ak .kit{width:32px}
+.am{font-size:15px;line-height:1.45}.am .fd,.am .fl{font-size:11px;padding:2px 5px}
+.one{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.ax{text-align:center}.ax b{display:block;font:800 26px/1 "Barlow Condensed",sans-serif;color:var(--pl)}.ax span{font-size:11px;color:var(--mute)}
+:root[data-theme=dark] .ax b{color:var(--acc)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ax b{color:var(--acc)}}
+.l3p{margin-right:4px}.l3p i{font-style:normal;display:inline-grid;place-items:center;min-width:22px;height:20px;border-radius:4px;background:var(--bg);font-size:12px;font-weight:700;margin-right:2px}
+.l3p i.hi{background:var(--ok);color:#fff}.l3p i.lo{background:light-dark(#ffd6e3,#4a1626)}
+.ab{padding:4px 0 14px;display:grid;gap:10px}
+.l3h{margin-bottom:4px}.l3t td,.l3t th{padding:5px 6px;font-size:13px}
+.fxa{border:1px solid var(--line);border-radius:10px;padding:10px}
+.fxh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.xpb{margin-left:auto;font-weight:800;color:var(--pl);background:light-dark(#efe6f1,#2b1830);padding:2px 8px;border-radius:6px}
+:root[data-theme=dark] .xpb{color:var(--acc)}
+.pc2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 12px;margin-bottom:6px}
+.pc2 ul{margin:0;padding:0;list-style:none;font-size:13.5px}.pc2 li{padding:2px 0 2px 18px;position:relative}
+.pro li::before{content:'+';position:absolute;left:2px;color:var(--ok);font-weight:800}.con li::before{content:'−';position:absolute;left:2px;color:var(--hot);font-weight:800}
 .W{background:#0a8a4e}.D{background:#8a8290}.L{background:var(--hot)}
 </style>
 <main class="wrap" id="app"><p class="empty">Loading FPL data…</p></main>
@@ -236,6 +258,7 @@ function setData(b,f){
   const mm=a=>[Math.min(...a),Math.max(...a)];
   S.rng.att=mm(T.flatMap(t=>[t.strength_defence_home,t.strength_defence_away]));
   S.rng.def=mm(T.flatMap(t=>[t.strength_attack_home,t.strength_attack_away]));
+  S.recC={};buildKos();S.ts=teamStats();
 }
 async function loadTeam(){
   S.entry=null;S.picks=null;
@@ -289,10 +312,87 @@ function avail(p){
   if(p.chance_of_playing_next_round!=null)return p.chance_of_playing_next_round/100;
   return p.status==='a'?1:p.status==='d'?0.5:0;
 }
-function base(p){return 0.4*(+p.ep_next||0)+0.3*(+p.form||0)+0.3*(+p.points_per_game||0)}
+/* ---------- analysis engine ---------- */
+const GP={1:10,2:6,3:5,4:4},CSP={1:4,2:4,3:1,4:0};
+const LONDON=new Set(['ARS','CHE','TOT','WHU','CRY','FUL','BRE','MIL','QPR','CHA']);
+const DERBY={'ARS-TOT':'North London derby','EVE-LIV':'Merseyside derby','MCI-MUN':'Manchester derby','NEW-SUN':'Tyne–Wear derby','AVL-WOL':'West Midlands derby','AVL-BIR':'Second City derby','BHA-CRY':'M23 derby','CHE-FUL':'West London derby','BRE-FUL':'West London derby','BRE-CHE':'West London derby','LIV-MUN':'North West rivalry','LEE-MUN':'Roses rivalry','LEI-NFO':'East Midlands derby','POR-SOU':'South Coast derby','SHU-SHW':'Steel City derby','WBA-WOL':'Black Country derby','IPS-NOR':'East Anglian derby','BUR-BLB':'East Lancashire derby'};
+function derby(a,b){const x=short(a),y=short(b),k=[x,y].sort().join('-');return DERBY[k]||(LONDON.has(x)&&LONDON.has(y)?'London derby':'')}
+function teamStats(){
+  const T={};for(const id in S.teams)T[id]={id:+id,tName:S.teams[id].name,res:[],cpos:{1:0,2:0,3:0,4:0},cTot:0,xg:0,gk:null};
+  const fin=S.fx.filter(f=>f.finished&&f.team_h_score!=null).sort((a,b)=>String(a.kickoff_time).localeCompare(String(b.kickoff_time)));
+  for(const f of fin){
+    const h=T[f.team_h],a=T[f.team_a];if(!h||!a)continue;
+    h.res.push({ev:f.event,opp:f.team_a,home:true,gf:f.team_h_score,ga:f.team_a_score,ko:f.kickoff_time});
+    a.res.push({ev:f.event,opp:f.team_h,home:false,gf:f.team_a_score,ga:f.team_h_score,ko:f.kickoff_time});
+    const gs=(f.stats||[]).find(s=>s.identifier==='goals_scored');
+    if(gs){(gs.h||[]).forEach(x=>{const e=S.els[x.element];if(e){a.cpos[e.element_type]+=x.value;a.cTot+=x.value}});(gs.a||[]).forEach(x=>{const e=S.els[x.element];if(e){h.cpos[e.element_type]+=x.value;h.cTot+=x.value}})}
+  }
+  for(const e of Object.values(S.els)){const t=T[e.team];if(!t)continue;t.xg+=+e.expected_goals||0;if(e.element_type===1&&(!t.gk||e.minutes>t.gk.minutes))t.gk=e}
+  const list=Object.values(T);
+  for(const t of list){
+    const g=t.res.length||1,l6=t.res.slice(-6),n6=l6.length||1;
+    t.g=t.res.length;t.gfpg=t.res.reduce((s,r)=>s+r.gf,0)/g;t.gapg=t.res.reduce((s,r)=>s+r.ga,0)/g;
+    t.l6gf=l6.reduce((s,r)=>s+r.gf,0)/n6;t.l6ga=l6.reduce((s,r)=>s+r.ga,0)/n6;
+    t.xgpg=t.xg/g;
+    const gk=t.gk,xgc=gk&&gk.minutes>=450&&gk.expected_goals_conceded!=null?(+gk.expected_goals_conceded)/(gk.minutes/90):null;
+    t.xgcpg=xgc;
+    t.att=t.g?0.5*t.xgpg+0.5*t.l6gf:1.35;
+    t.def=t.g?(xgc!=null?0.5*xgc+0.5*t.l6ga:0.5*t.gapg+0.5*t.l6ga):1.35;
+    t.form=t.res.slice(-5).map(r=>r.gf>r.ga?'W':r.gf<r.ga?'L':'D');
+  }
+  const LA=list.reduce((s,t)=>s+t.att,0)/list.length||1.35,LD=list.reduce((s,t)=>s+t.def,0)/list.length||1.35;
+  [...list].sort((a,b)=>b.att-a.att).forEach((t,i)=>t.attRank=i+1);
+  [...list].sort((a,b)=>a.def-b.def).forEach((t,i)=>t.defRank=i+1);
+  leagueTable().forEach((r,i)=>{if(T[r.id])T[r.id].pos=i+1});
+  return {T,LA,LD,n:list.length};
+}
+function buildKos(){S.kos={};for(const f of S.fx){if(!f.kickoff_time)continue;const t=Date.parse(f.kickoff_time);(S.kos[f.team_h]??=[]).push(t);(S.kos[f.team_a]??=[]).push(t)}for(const k in S.kos)S.kos[k].sort((a,b)=>a-b)}
+function restDays(team,ko){const t=Date.parse(ko),a=S.kos?.[team]||[];let prev=null;for(const x of a){if(x<t)prev=x;else break}return prev==null?null:Math.round((t-prev)/864e5*10)/10}
+const ordinal=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:n%10]||'th');
+function recent(p){
+  S.recC??={};if(S.recC[p.id]!==undefined)return S.recC[p.id];
+  const sm=S.sum[p.id];let r=null;
+  if(sm&&sm.history?.length){
+    const last=sm.history.slice(-3);const sum=k=>last.reduce((s,h)=>s+(+h[k]||0),0);
+    r={n:last.length,list:last,pts:sum('total_points'),mins:sum('minutes'),g:sum('goals_scored'),a:sum('assists'),b:sum('bonus'),bps:sum('bps'),xg:sum('expected_goals'),xa:sum('expected_assists'),cs:sum('clean_sheets'),sv:sum('saves')};
+  }
+  return S.recC[p.id]=r;
+}
+function teamGames(t){return S.ts?.T[t]?.g||1}
+/* expected points for one fixture, with a full breakdown */
+function xpFix(p,f){
+  const TS=S.ts;if(!TS)return {xp:0};
+  const tT=TS.T[p.team],tO=TS.T[f.opp];if(!tT||!tO)return {xp:0};
+  const rec=recent(p),pos=p.element_type,LA=TS.LA;
+  const seasonMin=p.minutes/(teamGames(p.team)*90);
+  const avgMin=rec&&rec.n?rec.mins/rec.n:Math.min(90,seasonMin*90);
+  const rT=restDays(p.team,f.ko),rO=restDays(f.opp,f.ko);
+  let m=Math.min(1,avgMin/90);if(rT!=null&&rT<=3.5)m*=0.92;
+  const s=Math.max(0,Math.min(1,(avgMin-20)/60))*(rT!=null&&rT<=3.5?0.92:1);
+  const per90=(v,min)=>min>=90?v/min*90:0;
+  const sxg=per90(+p.expected_goals||0,p.minutes),sxa=per90(+p.expected_assists||0,p.minutes);
+  const xg90=rec&&rec.mins>=90?0.5*per90(rec.xg,rec.mins)+0.5*sxg:sxg,xa90=rec&&rec.mins>=90?0.5*per90(rec.xa,rec.mins)+0.5*sxa:sxa;
+  const teamExpG=tT.att*(tO.def/TS.LD)*(f.home?1.12:0.88)*(rO!=null&&rO<=3.5?1.04:1);
+  const attMul=Math.max(0.4,teamExpG)/(tT.att||LA);
+  const lamC=Math.max(0.4,tO.att*(tT.def/TS.LD)*(f.home?0.88:1.12));
+  const app=2*s+(avgMin>5?0.6*(1-s):0);
+  const attack=(xg90*GP[pos]+xa90*3)*m*attMul;
+  const pCS=Math.exp(-lamC);
+  const cs=CSP[pos]*pCS*s;
+  const gc=pos<=2?-(lamC/2)*s:0;
+  const sv90=per90(+p.saves||0,p.minutes),saves=pos===1?(sv90/3)*m*Math.sqrt(lamC/LA):0;
+  const apps=Math.max(1,+p.starts||Math.round(p.minutes/80));
+  const bpg=(+p.bonus||0)/apps,rb=rec&&rec.n?rec.b/rec.n:bpg;
+  const bonus=(0.5*bpg+0.5*rb)*Math.sqrt(attMul)*s;
+  const model=app+attack+cs+gc+saves+bonus;
+  const rate=rec&&rec.n?rec.pts/rec.n:(+p.points_per_game||0);
+  const form=rate*(0.5+0.5*attMul);
+  const xp=Math.max(0,0.7*model+0.3*form);
+  return {xp,model,form,app,attack,cs,gc,saves,bonus,teamExpG,lamC,pCS,attMul,m,s,avgMin,rT,rO,tT,tO,rec,derby:derby(p.team,f.opp)};
+}
 function expGw(p,g,first){
   const a=first?avail(p):(1+avail(p))/2;
-  return tfx(p.team,g).reduce((s,f)=>s+base(p)*(1+(3-f.fdr)*0.12)*(f.home?1.05:0.97),0)*a;
+  return tfx(p.team,g).reduce((s,f)=>s+xpFix(p,f).xp,0)*a;
 }
 function proj(p,n){return gwList(n).reduce((s,g,i)=>s+expGw(p,g,i===0),0)}
 const xgi=p=>+(p.expected_goal_involvements??((+p.expected_goals||0)+(+p.expected_assists||0)))||0;
@@ -375,7 +475,109 @@ function swapOptions(id){
   });
 }
 
+/* ---------- per-player history loading ---------- */
+S.pend=new Set();S.sumProg={done:0,total:0};
+async function ensureSummaries(ids,force){
+  const need=ids.filter(id=>(force||S.sum[id]===undefined)&&!S.pend.has(id));
+  if(!need.length)return false;
+  need.forEach(id=>S.pend.add(id));
+  S.sumProg={done:0,total:need.length};progress();
+  let i=0;
+  const worker=async()=>{while(i<need.length){const id=need[i++];
+    try{S.sum[id]=S.demo?demoSummary(S.els[id]):await api(`element-summary/${id}/`)}catch(e){S.sum[id]=null}
+    delete S.recC[id];S.pend.delete(id);S.sumProg.done++;progress()}};
+  await Promise.all(Array.from({length:Math.min(6,need.length)},worker));
+  return true;
+}
+function progress(){const el=$('#anaProg');if(!el)return;const {done,total}=S.sumProg;el.textContent=done<total?`Loading match history ${done} / ${total}…`:'';}
+let anaBusy=false;
+async function analyse(ids,force){
+  if(anaBusy)return;anaBusy=true;
+  try{const changed=await ensureSummaries(ids,force);if(changed)render()}finally{anaBusy=false}
+}
+
+/* ---------- analysis text ---------- */
+const sgn=v=>(v>=0?'+':'')+v.toFixed(1);
+function last3Html(p){
+  const r=recent(p);
+  if(!r)return '<p class="small mute">Match history loading…</p>';
+  const ppg=r.pts/(r.n||1),lab=ppg>=6?['g','Hot']:ppg>=3.5?['i','Steady']:['a','Cold'];
+  return `<div class="l3"><div class="l3h"><b>Last ${r.n} games</b> <span class="fl ${lab[0]}">${lab[1]}</span> <span class="small mute">${r.pts} pts · ${r.mins}/${r.n*90} min · ${r.g} G · ${r.a} A · ${r.b} bonus · xGI ${(r.xg+r.xa).toFixed(2)}</span></div>
+  <div class="scroll"><table class="l3t"><thead><tr><th>GW</th><th>Opponent</th><th class="n">Min</th><th class="n">Pts</th><th class="n">G</th><th class="n">A</th><th class="n">CS</th><th class="n">Bonus</th><th class="n">xGI</th></tr></thead><tbody>
+  ${r.list.slice().reverse().map(h=>`<tr><td>${h.round}</td><td>${esc(short(h.opponent_team))} (${h.was_home?'H':'A'}) ${h.team_h_score!=null?`<span class="mute">${h.was_home?h.team_h_score+'–'+h.team_a_score:h.team_a_score+'–'+h.team_h_score}</span>`:''}</td><td class="n">${h.minutes}</td><td class="n"><b>${h.total_points}</b></td><td class="n">${h.goals_scored}</td><td class="n">${h.assists}</td><td class="n">${h.clean_sheets}</td><td class="n">${h.bonus}</td><td class="n">${((+h.expected_goals||0)+(+h.expected_assists||0)).toFixed(2)}</td></tr>`).join('')}
+  </tbody></table></div></div>`;
+}
+function reasons(p,f,x){
+  const pro=[],con=[],TS=S.ts,n=TS.n,pos=p.element_type,o=x.tO,t=x.tT;
+  pro.push(f.home?'Home game':null);if(!f.home)con.push('Away game');
+  const r=x.rec;if(r&&r.n){const ppg=r.pts/r.n;if(ppg>=6)pro.push(`Hot: ${r.pts} pts in last ${r.n}`);else if(ppg<3)con.push(`Cold: ${r.pts} pts in last ${r.n}`);if(r.mins<r.n*60)con.push(`Only ${r.mins} of ${r.n*90} minutes lately`)}
+  if(pos>=3||pos===2&&x.attack>1){if(o.defRank>=n-5)pro.push(`${o.tName} defence ${ordinal(o.defRank)} of ${n}: easy to score against`);else if(o.defRank<=5)con.push(`${o.tName} defence ${ordinal(o.defRank)} best of ${n}`)}
+  if(pos<=2){if(x.pCS>=0.4)pro.push(`Clean sheet chance ${Math.round(x.pCS*100)}%`);else if(x.pCS<0.2)con.push(`Clean sheet chance only ${Math.round(x.pCS*100)}%`);if(o.attRank<=5)con.push(`${o.tName} attack ${ordinal(o.attRank)} best`);else if(o.attRank>=n-4)pro.push(`${o.tName} attack weak (${ordinal(o.attRank)})`)}
+  if(o.cTot>=5&&pos>1){const sh=o.cpos[pos]/o.cTot;if(sh>=({2:.2,3:.45,4:.45})[pos])pro.push(`${o.tName} concede ${Math.round(sh*100)}% of goals to ${POS[pos]}s`)}
+  if(x.rT!=null&&x.rT<=3.5)con.push(`${t.tName} only ${x.rT} days rest: rotation risk`);
+  if(x.rO!=null&&x.rO<=3.5)pro.push(`${o.tName} only ${x.rO} days rest`);
+  if(x.derby)con.push(x.derby+': form matters less');
+  return {pro:pro.filter(Boolean),con};
+}
+function fixtureHtml(p,f){
+  const x=xpFix(p,f),o=x.tO,t=x.tT,TS=S.ts,n=TS.n,pos=p.element_type;
+  const oppName=S.teams[f.opp]?.name||'';
+  const prev=(t.res||[]).filter(r=>r.opp===f.opp);
+  const h2hP=(S.sum[p.id]?.history||[]).filter(h=>h.opponent_team===f.opp);
+  const cp=o.cTot?[4,3,2].map(k=>`${POS[k]} ${Math.round(o.cpos[k]/o.cTot*100)}%`).join(' · '):'';
+  const R=reasons(p,f,x);
+  const ko=f.ko?new Date(f.ko).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  return `<div class="fxa">
+   <div class="fxh">${chip(f)} <b>${esc(oppName)}</b> <span class="small mute">${esc(ko)}</span>${x.derby?` <span class="fl a">${esc(x.derby)}</span>`:''} <span class="xpb">${x.xp.toFixed(1)} xP</span></div>
+   <div class="pc2"><ul class="pro">${R.pro.map(s=>`<li>${esc(s)}</li>`).join('')}</ul><ul class="con">${R.con.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>
+   <table class="kv"><tbody>
+    <tr><th>${esc(oppName)} now</th><td>${o.pos?ordinal(o.pos)+' in table · ':''}form ${o.form.map(c=>`<span class="form ${c}">${c}</span>`).join('')}</td></tr>
+    <tr><th>${esc(oppName)} last 6</th><td>scored ${o.l6gf.toFixed(1)}/g, conceded ${o.l6ga.toFixed(1)}/g${o.xgcpg!=null?` · xG against ${o.xgcpg.toFixed(2)}/g`:''}</td></tr>
+    <tr><th>Their defence</th><td>${ordinal(o.defRank)} of ${n} ${o.defRank>=n-5?'<b class="ok">(weak)</b>':o.defRank<=5?'<b class="bad">(strong)</b>':''}</td></tr>
+    <tr><th>Their attack</th><td>${ordinal(o.attRank)} of ${n} ${o.attRank<=5?'<b class="bad">(dangerous)</b>':o.attRank>=n-4?'<b class="ok">(blunt)</b>':''}</td></tr>
+    ${cp?`<tr><th>They concede to</th><td>${cp}</td></tr>`:''}
+    <tr><th>Rest before game</th><td>${esc(S.teams[p.team]?.short_name)} ${x.rT!=null?x.rT+' days':'–'} · ${esc(S.teams[f.opp]?.short_name)} ${x.rO!=null?x.rO+' days':'–'}</td></tr>
+    <tr><th>Earlier this season</th><td>${prev.length?prev.map(r=>`GW${r.ev} ${r.home?'H':'A'} ${r.gf}–${r.ga}`).join(', '):'Not met yet'}${h2hP.length?` · ${esc(p.web_name)}: ${h2hP.map(h=>h.total_points+' pts').join(', ')}`:''}</td></tr>
+    <tr><th>Model</th><td>${esc(S.teams[p.team]?.short_name)} expected goals ${x.teamExpG.toFixed(2)} · ${esc(S.teams[f.opp]?.short_name)} ${x.lamC.toFixed(2)} · clean sheet ${Math.round(x.pCS*100)}%</td></tr>
+    <tr><th>xP breakdown</th><td>play ${x.app.toFixed(1)} · attack ${x.attack.toFixed(1)}${pos<=3?` · CS ${x.cs.toFixed(1)}`:''}${pos<=2?` · conceded ${x.gc.toFixed(1)}`:''}${pos===1?` · saves ${x.saves.toFixed(1)}`:''} · bonus ${x.bonus.toFixed(1)} → model ${x.model.toFixed(1)}; recent-form check ${x.form.toFixed(1)}</td></tr>
+   </tbody></table></div>`;
+}
+function analysisHtml(p){
+  const ng=nextGw(),fx=tfx(p.team,ng);
+  return `${last3Html(p)}
+  <div class="small mute" style="margin:6px 0">Season: ${p.total_points} pts · ${esc(p.points_per_game)}/game · xG ${(+p.expected_goals||0).toFixed(1)} · xA ${(+p.expected_assists||0).toFixed(1)} · ${money(p.now_cost)} · owned ${esc(p.selected_by_percent)}%</div>
+  ${fx.length?fx.map(f=>fixtureHtml(p,f)).join(''):`<p class="fl r">No fixture in GW${ng}</p>`}
+  ${flags(p).filter(f=>f[0]==='r'||/Doubtful/.test(f[1])).map(f=>`<p class="small"><span class="fl ${f[0]}">${esc(f[1])}</span> ${esc(f[2])}</p>`).join('')}`;
+}
+function anaRow(p,rank,k){
+  const ng=nextGw(),xp=expGw(p,ng,true),r=recent(p),fx=tfx(p.team,ng);
+  const f0=fx[0],x=f0?xpFix(p,f0):null,R=f0?reasons(p,f0,x):{pro:[],con:[]};
+  const tags=[];if(x?.derby)tags.push(['a','Derby']);if(x&&x.rT!=null&&x.rT<=3.5)tags.push(['a',x.rT+'d rest']);if(fx.length>1)tags.push(['g','Double']);
+  const lvl=flags(p).find(f=>f[0]==='r')||flags(p).find(f=>/Doubtful/.test(f[1]));if(lvl)tags.unshift([lvl[0],lvl[1]]);
+  const one=[...R.pro.slice(0,1).map(s=>'+ '+s),...R.con.slice(0,1).map(s=>'− '+s)].join('  ');
+  return `<details class="ar"><summary>
+   <span class="rk">${rank??''}</span><span class="ak">${shirt(p.team,p.element_type===1)}</span>
+   <span class="am"><b>${esc(p.web_name)}</b>${k?.is_captain?'<span class="cap">C</span>':k?.is_vice_captain?'<span class="cap" style="background:var(--line);color:var(--ink)">V</span>':''} <span class="tag">${esc(short(p.team))} · ${POS[p.element_type]} · ${money(p.now_cost)}${k&&k.position>11?' · bench':''}</span><br>
+    <span class="l3p" title="Points in last 3 games, oldest first">${r?r.list.map(h=>`<i class="${h.total_points>=6?'hi':h.total_points<=2?'lo':''}">${h.total_points}</i>`).join('')+` <span class="small mute">${r.mins}'</span>`:'<span class="small mute">…</span>'}</span>
+    ${fx.length?fx.map(f=>chip(f)).join(''):'<span class="fd blank">Blank</span>'} ${tags.map(t=>`<span class="fl ${t[0]}">${esc(t[1])}</span>`).join('')}
+    <span class="one">${esc(one)}</span></span>
+   <span class="ax"><b>${xp.toFixed(1)}</b><span>xP</span></span></summary>
+   <div class="ab">${analysisHtml(p)}<div class="row" style="margin-top:8px"><button class="mini" data-p="${p.id}">Open player</button></div></div></details>`;
+}
+
 /* ---------- views ---------- */
+const XPHELP=`<div class="small"><p>Expected points (xP) per fixture = 70% underlying model + 30% recent-form check.</p>
+<p><b>Underlying model.</b> Expected minutes come from his last 3 games (season if no history), cut 8% if his team has 3.5 days rest or less. Team goals expected = his team's attack × opponent's defence ÷ league average, ×1.12 at home or ×0.88 away. Attack and defence each blend season xG with goals over the last 6 games. His attack points = (xG per 90 × goal points + xA per 90 × 3), using half last-3 and half season rates, scaled by that team-goals ratio. Clean-sheet chance = e^(−opponent expected goals). Goalkeepers and defenders lose 0.5 per goal expected against. Goalkeepers add saves. Bonus uses season and recent bonus per game.</p>
+<p><b>Recent-form check.</b> Points per game over his last 3 games, scaled for fixture difficulty. This picks up things the model doesn't see, like defensive-contribution points and penalties.</p>
+<p><b>Then:</b> × chance of playing. Double gameweeks add both games.</p>
+<p><b>Limits:</b> rest days only count Premier League games, since cup and European games aren't in the FPL feed. Head-to-head is this season only. Derbies are flagged but not adjusted. It ranks options; it can't predict red cards or team news after the last refresh.</p></div>`;
+const TP=Object.assign({pos:'',max:'',own:false},LS.get('tp',{}));
+function topList(){
+  const ng=nextGw(),own=new Set((squad()||[]).map(k=>k.p.id));
+  return Object.values(S.els).filter(p=>p.minutes>0&&avail(p)>=0.75&&tfx(p.team,ng).length&&(!TP.pos||p.element_type==TP.pos)&&(!TP.max||p.now_cost<=TP.max*10)&&(!TP.own||!own.has(p.id)))
+    .map(p=>({p,v:expGw(p,ng,true)})).sort((a,b)=>b.v-a.v);
+}
+
 const V={};
 V.desk=()=>{
   const sq=squad(),ng=nextGw(),H=cfg.horizon;
@@ -435,7 +637,7 @@ V.desk=()=>{
       <p class="small mute">Average FPL difficulty per gameweek (1 easy, 5 hard). Blank GW counts as 5; double GW is credited 1.5 easier.</p></section>
   </div>
   <section class="card" style="margin-top:16px"><details><summary>How the projection works</summary>
-  <p class="small">Base rate per match = 0.4 × FPL's own expected points (ep_next) + 0.3 × form + 0.3 × points per game. Each fixture multiplies that by 1 + (3 − difficulty) × 0.12, so a difficulty-2 game adds 12% and a difficulty-5 game removes 24%, plus 5% for home and −3% away. Double gameweeks add both fixtures; blanks score zero. The next gameweek is scaled by chance of playing; later gameweeks use half of the missing availability. It is a ranking aid, not a points prediction: it ignores minutes risk beyond FPL's status, set pieces and team news after the data refresh.</p></details></section>`;
+  ${XPHELP}</details></section>`;
 };
 
 V.remind=()=>{
@@ -480,13 +682,22 @@ function pitchCard(k,ng,lab){
   const why=f.filter(x=>x[0]==='r'||x[0]==='a').map(x=>x[1]).join(', ');
   return `<button class="pc" data-p="${p.id}" aria-label="${esc(p.web_name+(why?' – '+why:''))}">${lab?`<span class="bl">${esc(lab)}</span>`:''}<span class="sh">${shirt(p.team,p.element_type===1)}${k.is_captain?'<span class="cb">C</span>':k.is_vice_captain?'<span class="cb v">V</span>':''}${lvl?`<span class="dot ${lvl}" title="${esc(why)}">!</span>`:''}</span><span class="nm">${esc(p.web_name)}</span><span class="in">${sub}</span></button>`;
 }
+function anaPanel(sq){
+  const ng=nextGw(),xi=sq.filter(k=>k.position<=11),bn=sq.filter(k=>k.position>11);
+  const byXp=a=>a.map(k=>({k,v:expGw(k.p,ng,true)})).sort((a,b)=>b.v-a.v);
+  return `<section class="card anap"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Player analysis · GW${ng}</h2><button class="btn alt" id="anaRefresh">Refresh</button></div>
+  <p class="small mute" style="margin:6px 0 0">Sorted by expected points (xP). Tap a row for last 3 games, opponent, rest days and the xP breakdown. Changes you make to the squad update this list straight away; Refresh reloads the latest FPL data.</p>
+  <p id="anaProg" class="small mute"></p>
+  <h3 style="margin-top:8px">Starting XI</h3>${byXp(xi).map((x,i)=>anaRow(x.k.p,i+1,x.k)).join('')}
+  <h3 style="margin-top:14px">Bench</h3>${byXp(bn).map(x=>anaRow(x.k.p,'',x.k)).join('')}</section>`;
+}
 function planBar(){
   const pl=plan(),ng=nextGw(),base=S.picks?.entry_history?.event;
   if(pl){
     const mv=pl.moves.map(m=>`<span class="mv"><b class="bad">${esc(S.els[m.out]?.web_name)}</b> → <b class="ok">${esc(S.els[m.in]?.web_name)}</b></span>`).join('');
     return `<div class="planbar on"><div><b>Current squad for GW${ng}</b> · your changes on top of the GW${base} squad${pl.bank<0?' · <b class="bad">over budget</b>':''}</div>${mv?`<div class="mvs">${mv}</div>`:'<div class="small">Captain or bench changes only.</div>'}<div class="small mute">${pl.moves.length} transfer${pl.moves.length===1?'':'s'}. Each one beyond your free transfers costs 4 points.</div><button class="mini" id="resetPlan">Reset to GW${base} squad</button></div>`;
   }
-  return `<div class="planbar"><b>This is your GW${base} squad.</b> FPL keeps GW${ng} transfers private until the deadline. If you've already made transfers, captain or bench changes on FPL, repeat them here: tap a player, then <b>Transfer out</b>, <b>Captain</b> or <b>Substitute</b>.</div>`;
+  return `<div class="planbar"><div><b>This is your GW${base} squad.</b> FPL keeps GW${ng} transfers private until the deadline. If you've already made transfers, captain or bench changes on FPL, repeat them here: tap a player, then <b>Transfer out</b>, <b>Captain</b> or <b>Substitute</b>.</div></div>`;
 }
 V.squad=()=>{
   const sq=squad();
@@ -503,7 +714,7 @@ V.squad=()=>{
     const projXI=xi.reduce((s,k)=>s+expGw(k.p,ng,true)*capMul(k),0);
     const nFlag=sq.filter(k=>flags(k.p).some(f=>f[0]==='r')).length;
     const rows=[1,2,3,4].map(t=>xi.filter(k=>k.p.element_type===t));
-    return `<section class="card sqcard">
+    return `<div class="sqwrap"><section class="card sqcard">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(S.entry?.name||'My squad')}</h2>${views}</div>
     <div class="sqstats"><div><b>${projXI.toFixed(1)}</b><span>Proj GW${ng}</span></div><div><b>${money(bank())}</b><span>Bank</span></div><div><b>${money(sq.reduce((s,k)=>s+k.p.now_cost,0)+bank())}</b><span>Value</span></div><div><b class="${nFlag?'bad':''}">${nFlag}</b><span>Unavailable</span></div></div>
     ${chip?`<p><span class="fl g">Chip active: ${esc(chip)}</span></p>`:''}
@@ -512,7 +723,7 @@ V.squad=()=>{
     <div class="pitch">${rows.map(r=>`<div class="prow">${r.map(k=>pitchCard(k,ng)).join('')}</div>`).join('')}</div>
     <div class="bench"><span class="blab">Bench</span><div class="prow">${bench.map((k,i)=>pitchCard(k,ng,i===0?'GKP':String(i))).join('')}</div></div>
     <p class="small mute" style="margin-top:10px">Red <b>!</b> = unavailable or blank gameweek. Amber <b>!</b> = doubt, rotation, low form or tough run. Tap a player for analysis, transfers, captain and subs.</p>
-    </section>`;
+    </section>${anaPanel(sq)}</div>`;
   }
   return `<section class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(S.entry?.name||'My squad')} · starting XI</h2>${views}</div>
   ${chip?`<p><span class="fl g">Chip active: ${esc(chip)}</span></p>`:''}
@@ -520,9 +731,20 @@ V.squad=()=>{
   <div class="scroll"><table>${head}<tbody>${xi.map(row).join('')}</tbody></table></div>
   <h3 style="margin-top:18px">Bench</h3>
   <div class="scroll"><table>${head}<tbody>${bench.map(row).join('')}</tbody></table></div>
-  <p class="small mute">Hover a fixture for opponent and difficulty; hover a flag for the reason. Fixture horizon is set in Setup.</p></section>`;
+  <p class="small mute">Hover a fixture for opponent and difficulty; hover a flag for the reason. Fixture horizon is set in Setup.</p></section>${anaPanel(sq)}`;
 };
 
+V.top=()=>{
+  const ng=nextGw(),L=topList().slice(0,10),own=new Set((squad()||[]).map(k=>k.p.id));
+  const posBtns=[['','All'],['1','GKP'],['2','DEF'],['3','MID'],['4','FWD']].map(([v,l])=>`<button data-tp="pos" data-v="${v}" aria-pressed="${String(TP.pos)===v}">${l}</button>`).join('');
+  return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Top 10 for GW${ng}</h2><button class="btn alt" id="anaRefresh">Refresh</button></div>
+  <div class="row" style="margin:12px 0"><div class="seg" role="group">${posBtns}</div>
+   <label class="f">Max price (£m)<input type="number" id="tpmax" step="0.5" min="4" max="16" value="${esc(TP.max)}" style="width:110px"></label>
+   <label class="row small" style="gap:6px;margin-top:18px"><input type="checkbox" id="tpown" ${TP.own?'checked':''} style="width:20px;height:20px"> Hide players I own</label></div>
+  <p id="anaProg" class="small mute"></p>
+  ${L.map((x,i)=>anaRow(x.p,i+1,null).replace('<span class="am"><b>',own.has(x.p.id)?'<span class="am"><span class="fl g">Owned</span> <b>':'<span class="am"><b>')).join('')||'<p class="empty">No players match. Raise the max price or choose All.</p>'}
+  <details style="margin-top:14px"><summary>How xP is worked out</summary>${XPHELP}</details></section>`;
+};
 V.fixtures=()=>{
   const H=cfg.horizon,g=gwList(H),m=cfg.fxMode;
   const mine=new Set((squad()||[]).map(k=>k.p.team));
@@ -737,7 +959,7 @@ function ics(){
 }
 
 /* ---------- router & events ---------- */
-const VIEWS=['desk','squad','fixtures','players','clubs','setup'];
+const VIEWS=['desk','squad','top','fixtures','players','clubs','setup'];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'desk'}
 function render(){
   const v=view();
@@ -745,6 +967,10 @@ function render(){
   if(!S.events.length){$('#app').innerHTML='<p class="empty">Loading FPL data…</p>';return}
   $('#app').innerHTML=V[v]();
   if(v==='players')playersTable();
+  const sq=squad();
+  if(v==='top')analyse([...new Set([...topList().slice(0,25).map(x=>x.p.id),...(sq||[]).map(k=>k.p.id)])]);
+  else if((v==='squad'||v==='desk')&&sq)analyse(sq.map(k=>k.p.id));
+  progress();
   $('#who').textContent=S.entry?`${S.entry.name||''}${S.entry.player_first_name?' · '+S.entry.player_first_name+' '+S.entry.player_last_name:''}${S.demo?' · sample':''}`:'Fantasy Premier League decision helper';
 }
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
@@ -757,6 +983,8 @@ document.addEventListener('click',async e=>{
     else if(a==='cap'||a==='vc'){setRole(id,a==='cap'?'is_captain':'is_vice_captain');$('#dlg').close();render()}
     else if(a==='tr'){doTransfer(+t.dataset.o,+t.dataset.i);render()}
     return}
+  if(t.id==='anaRefresh'){load();return}
+  if(t.dataset.tp){TP[t.dataset.tp]=t.dataset.v;LS.set('tp',TP);render();return}
   if(t.id==='resetPlan'){LS.set('plan',null);render();return}
   if(t.dataset.p){openPlayer(+t.dataset.p);return}
   if(t.dataset.t){clubSel=+t.dataset.t;$('#dlg').open&&$('#dlg').close();if(view()==='clubs')render();else location.hash='clubs';return}
@@ -788,6 +1016,8 @@ document.addEventListener('input',e=>{
   const id=e.target.id,m={pq:'q',ppos:'pos',pteam:'team',pmax:'max',psort:'sort',pav:'avail'};
   if(m[id]){PF[m[id]]=e.target.type==='checkbox'?e.target.checked:e.target.value;LS.set('pf',PF);playersTable()}
   if(id==='clubPick'){clubSel=+e.target.value;render()}
+  if(id==='tpmax'){TP.max=e.target.value;LS.set('tp',TP);clearTimeout(window.__tpT);window.__tpT=setTimeout(render,400)}
+  if(id==='tpown'){TP.own=e.target.checked;LS.set('tp',TP);render()}
   if(id==='pkq'&&PK){PK.q=e.target.value;pickerList()}
 });
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')e.target.close()});
@@ -865,7 +1095,7 @@ function demoSummary(p){
     const mins=p.minutes>900?(R()<.85?90:Math.round(R()*70)):(R()<.4?Math.round(R()*90):0);
     const gs=mins&&p.element_type>2&&R()<(+p.points_per_game/14)?1:0,as=mins&&R()<.15?1:0,cs=mins>=60&&f.ga===0&&p.element_type<4?1:0;
     const pts=mins?(mins>=60?2:1)+gs*({1:10,2:6,3:5,4:4}[p.element_type])+as*3+cs*({1:4,2:4,3:1,4:0}[p.element_type])+(R()<.15?Math.ceil(R()*3):0):0;
-    history.push({round:g,opponent_team:f.opp,was_home:f.home,minutes:mins,goals_scored:gs,assists:as,clean_sheets:cs,bonus:0,total_points:pts,team_h_score:f.home?f.gf:f.ga,team_a_score:f.home?f.ga:f.gf});
+    history.push({round:g,opponent_team:f.opp,was_home:f.home,minutes:mins,goals_scored:gs,assists:as,clean_sheets:cs,bonus:gs?Math.ceil(R()*3):0,bps:Math.round(R()*30),expected_goals:mins?((gs?.35:0)+R()*(p.element_type>2?.4:.08)).toFixed(2):'0.00',expected_assists:mins?(R()*.3).toFixed(2):'0.00',saves:p.element_type===1&&mins?Math.round(R()*5):0,total_points:pts,team_h_score:f.home?f.gf:f.ga,team_a_score:f.home?f.ga:f.gf});
   });
   const history_past=['2023/24','2024/25','2025/26'].map(n=>({season_name:n,total_points:Math.round(40+R()*160),minutes:Math.round(800+R()*2400),goals_scored:Math.round(R()*12),assists:Math.round(R()*8),end_cost:p.now_cost-Math.round(R()*10)}));
   return {history,history_past};
