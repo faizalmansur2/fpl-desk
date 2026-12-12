@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPL Gameweek Desk</title>
+<meta name="claude:search" content="A Fantasy Premier League decision helper. It shows the next deadline countdown, flags injured, suspended, out-of-form or blank-gameweek players in a squad, ranks captain options and transfer ideas, and lays out a colour-coded fixture difficulty ticker. It also has a sortable player explorer, club form and a league table, plus deadline reminders and calendar export. Purple header band with green accents, in the style of a football stats dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f0f4,#110812);--card:light-dark(#ffffff,#1c0f1f);--ink:light-dark(#1d0b20,#f4eef5);--mute:light-dark(#6a5a6d,#b0a2b3);--line:light-dark(#e2dae4,#352638);--pl:#37003c;--acc:#00ff87;--hot:#e90052;--amb:light-dark(#a45f00,#ffb547);--ok:light-dark(#067a45,#2ee88f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:26px;margin-bottom:12px}h3{font-size:20px;margin-bottom:8px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mute{color:var(--mute)}.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pl);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;padding-top:22px;padding-bottom:18px}
+.brand h1{font-size:44px}.brand h1 b{color:var(--acc)}
+.brand p{margin:4px 0 0;color:#d9c8dc;font-size:15px}
+.dl{text-align:right}
+.dl .lab{font-size:15px;color:#d9c8dc}
+.dl .cd{font:800 52px/1 "Barlow Condensed",sans-serif;color:var(--acc);font-variant-numeric:tabular-nums}
+.dl .cd.urgent{color:#ff5c93}
+.dl .when{font-size:14px;color:#d9c8dc}
+nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
+nav a{flex:none;color:#e9dcec;text-decoration:none;padding:12px 16px;font-weight:600;border-radius:8px 8px 0 0;min-height:44px}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+#banner{display:none;margin:14px 0 0;padding:12px 14px;border-radius:10px;background:light-dark(#fff3d6,#3a2a06);color:light-dark(#5a3d00,#ffe2a3);font-size:15px}
+#banner.on{display:block}
+#banner b{font-weight:700}
+@media(max-width:600px){.dl{text-align:left}.dl .cd{font-size:42px}.brand h1{font-size:36px}}
+</style>
+<header>
+  <div class="wrap top">
+    <div class="brand">
+      <h1>FPL <b>Gameweek</b> Desk</h1>
+      <p id="who">Fantasy Premier League decision helper</p>
+    </div>
+    <div class="dl" aria-live="polite">
+      <div class="lab" id="dlLab">Next deadline</div>
+      <div class="cd" id="cd">--</div>
+      <div class="when" id="dlWhen"></div>
+    </div>
+  </div>
+  <div class="wrap"><nav id="nav">
+    <a href="#desk">This gameweek</a><a href="#squad">My squad</a><a href="#fixtures">Fixtures</a><a href="#players">Players</a><a href="#clubs">Clubs</a><a href="#setup">Setup</a>
+  </nav></div>
+</header>
+
+<style>
+main{padding:18px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.stack{display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{background:var(--pl);color:#fff;border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:600}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.acc{background:var(--acc);color:#1d0b20}
+select,input[type=text],input[type=number],input[type=search],input[type=url]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pl{background:none;border:0;padding:0;font-weight:700;text-align:left;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;min-height:32px}
+.pl:hover{text-decoration-color:currentColor}
+.fd{display:inline-block;font-size:12px;font-weight:700;padding:3px 6px;border-radius:5px;margin:1px 2px 1px 0;white-space:nowrap}
+.f1{background:#375523;color:#fff}.f2{background:#01fc7a;color:#14301f}.f3{background:light-dark(#e4e4e0,#4a4650);color:light-dark(#222,#eee)}.f4{background:#ff1751;color:#fff}.f5{background:#80072d;color:#fff}
+.fd.blank{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
+.fl{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;margin:2px 4px 2px 0;white-space:nowrap}
+.fl.r{background:var(--hot);color:#fff}.fl.a{background:light-dark(#ffe1a8,#5a3c00);color:light-dark(#5a3700,#ffd27a)}.fl.g{background:light-dark(#c9f7df,#0d3b25);color:light-dark(#05532f,#7ff5b6)}.fl.i{background:light-dark(#ece6ee,#33263a);color:var(--mute)}
+.tag{font-size:12px;font-weight:700;color:var(--mute);margin-left:4px}
+.cap{background:var(--acc);color:#1d0b20;border-radius:50%;width:20px;height:20px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;margin-left:4px}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font:800 30px/1.1 "Barlow Condensed",sans-serif}
+.kpi span{font-size:13px;color:var(--mute)}
+.bar{display:grid;grid-template-columns:72px minmax(0,1fr) 46px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.bar i{display:block;height:14px;border-radius:4px;background:var(--pl)}
+:root .bar i.g{background:var(--ok)}:root .bar i.h{background:var(--hot)}
+.flagrow{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
+.flagrow:last-child{border-bottom:0}
+.flagrow .why{font-size:14px;color:var(--mute)}
+.empty{padding:18px;text-align:center;color:var(--mute)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:8px 12px;min-height:42px}
+.seg button[aria-pressed=true]{background:var(--pl);color:#fff}
+.mine td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.form{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;font-size:12px;font-weight:800;color:#fff;margin-right:2px}
+.W{background:#0a8a4e}.D{background:#8a8290}.L{background:var(--hot)}
+</style>
+<main class="wrap" id="app"><p class="empty">Loading FPL data…</p></main>
+<div class="wrap"><div id="banner" role="status"></div></div>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(760px,96vw);max-height:92vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0009}
+.dh{background:var(--pl);color:#fff;padding:18px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.dh h2{font-size:34px;margin:0}
+.dh p{margin:4px 0 0;color:#e0d0e3}
+.db{padding:18px;display:grid;gap:18px}
+.x{background:#fff2;color:#fff;border:0;border-radius:10px;width:44px;height:44px;font-size:22px;flex:none}
+.pts{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--line)}
+.pts div{flex:1;background:var(--pl);border-radius:3px 3px 0 0;position:relative;min-height:2px}
+:root[data-theme=dark] .pts div{background:var(--acc)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pts div{background:var(--acc)}}
+.ptl{display:flex;gap:3px;font-size:11px;color:var(--mute)}.ptl span{flex:1;text-align:center}
+</style>
+<dialog id="dlg"><div id="dlgIn"></div></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('fpldesk.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fpldesk.'+k,JSON.stringify(v))}catch(e){}}};
+const cfg=Object.assign({teamId:'',proxy:'worker',custom:'https://super-hat-1bcd.faizal-mansur2.workers.dev',horizon:5,remindH:[24,2],notify:false,fxMode:'fdr',fxSort:'easy'},LS.get('cfg',{}));
+const save=()=>LS.set('cfg',cfg);
+const BASE='https://fantasy.premierleague.com/api/';
+const PROXIES={
+  worker:{name:'My Cloudflare Worker (most reliable)',f:u=>cfg.custom.replace(/\/+$/,'')+'/'+u.slice(BASE.length)},
+  corsproxy:{name:'corsproxy.io (public)',f:u=>'https://corsproxy.io/?url='+encodeURIComponent(u)},
+  allorigins:{name:'allorigins.win (public)',f:u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)},
+  codetabs:{name:'codetabs.com (public)',f:u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)},
+  direct:{name:'Direct, no proxy',f:u=>u}
+};
+const POS={1:'GKP',2:'DEF',3:'MID',4:'FWD'};
+const S={teams:{},els:{},events:[],fx:[],idx:{},cur:null,next:null,entry:null,picks:null,demo:false,sum:{},rng:{},err:'',updated:null};
+
+async function api(path){
+  const url=BASE+path;
+  const order=[cfg.proxy,...Object.keys(PROXIES).filter(k=>k!==cfg.proxy)].filter(k=>k!=='worker'||cfg.custom);
+  let last;
+  for(const k of order){
+    try{
+      const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
+      const r=await fetch(PROXIES[k].f(url),{signal:ctl.signal});clearTimeout(t);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=await r.json();
+      if(k!==cfg.proxy){cfg.proxy=k;save()}
+      return j;
+    }catch(e){last=e}
+  }
+  throw last||new Error('No route to FPL');
+}
+
+/* ---------- data ---------- */
+function setData(b,f){
+  S.teams={};S.els={};S.idx={};
+  b.teams.forEach(t=>S.teams[t.id]=t);
+  b.elements.forEach(e=>S.els[e.id]=e);
+  S.events=b.events;S.cur=b.events.find(e=>e.is_current)||null;S.next=b.events.find(e=>e.is_next)||null;
+  S.fx=f;
+  for(const x of f){
+    if(!x.event)continue;
+    const fin=x.finished&&x.team_h_score!=null;
+    (S.idx[x.team_h+'-'+x.event]??=[]).push({opp:x.team_a,home:true,fdr:x.team_h_difficulty,ko:x.kickoff_time,fin,gf:x.team_h_score,ga:x.team_a_score,ev:x.event});
+    (S.idx[x.team_a+'-'+x.event]??=[]).push({opp:x.team_h,home:false,fdr:x.team_a_difficulty,ko:x.kickoff_time,fin,gf:x.team_a_score,ga:x.team_h_score,ev:x.event});
+  }
+  const T=Object.values(S.teams);
+  const mm=a=>[Math.min(...a),Math.max(...a)];
+  S.rng.att=mm(T.flatMap(t=>[t.strength_defence_home,t.strength_defence_away]));
+  S.rng.def=mm(T.flatMap(t=>[t.strength_attack_home,t.strength_attack_away]));
+}
+async function loadTeam(){
+  S.entry=null;S.picks=null;
+  if(!cfg.teamId)return;
+  const id=encodeURIComponent(cfg.teamId);
+  S.entry=await api(`entry/${id}/`);
+  const gw=S.cur?S.cur.id:(S.next?S.next.id:1);
+  try{S.picks=await api(`entry/${id}/event/${gw}/picks/`)}
+  catch(e){if(gw>1)try{S.picks=await api(`entry/${id}/event/${gw-1}/picks/`)}catch(e2){}}
+}
+async function load(){
+  banner('Loading live FPL data…');
+  S.sum={};
+  try{
+    const [b,f]=await Promise.all([api('bootstrap-static/'),api('fixtures/')]);
+    S.demo=false;setData(b,f);
+    try{await loadTeam()}catch(e){S.err='Could not load team ID '+cfg.teamId+'. Check the number in Setup.'}
+    S.updated=new Date();
+    banner(S.err?S.err:'');S.err='';
+  }catch(e){
+    const d=demo();S.demo=true;setData(d.b,d.f);S.entry=d.entry;S.picks=d.picks;S.updated=new Date();
+    banner('<b>Sample data with fictional players.</b> Live FPL data could not be reached from here ('+esc(e.message||e)+'). Live data works when this page is hosted on GitHub Pages or opened from a file. If public proxies fail, add your own free Cloudflare Worker in Setup.');
+  }
+  render();tick();
+}
+function banner(h){const b=$('#banner');b.innerHTML=h;b.classList.toggle('on',!!h)}
+
+/* ---------- helpers ---------- */
+const money=c=>'£'+(c/10).toFixed(1)+'m';
+const short=t=>S.teams[t]?.short_name||'?';
+const nextGw=()=>S.next?S.next.id:(S.cur?S.cur.id:1);
+const gwList=n=>{const a=[];for(let g=nextGw();g<nextGw()+n&&g<=38;g++)a.push(g);return a};
+const tfx=(t,g)=>S.idx[t+'-'+g]||[];
+function diff(f,mode){
+  if(mode==='fdr'||!S.teams[f.opp])return f.fdr;
+  const o=S.teams[f.opp],oh=!f.home;
+  const v=mode==='att'?(oh?o.strength_defence_home:o.strength_defence_away):(oh?o.strength_attack_home:o.strength_attack_away);
+  const [mn,mx]=S.rng[mode];return 1+4*(v-mn)/((mx-mn)||1);
+}
+function chip(f,mode='fdr'){
+  const d=diff(f,mode);const o=S.teams[f.opp];
+  const tip=`${o?.name||''} ${f.home?'home':'away'} · difficulty ${d.toFixed(1)}`;
+  return `<span class="fd f${Math.min(5,Math.max(1,Math.round(d)))}" title="${esc(tip)}">${esc(short(f.opp))} (${f.home?'H':'A'})</span>`;
+}
+function gwCell(t,g,mode){const a=tfx(t,g);return a.length?a.map(f=>chip(f,mode)).join(''):'<span class="fd blank" title="No fixture">blank</span>'}
+function gwDiff(t,g,mode='fdr'){const a=tfx(t,g);if(!a.length)return 5;const avg=a.reduce((s,f)=>s+diff(f,mode),0)/a.length;return Math.max(1,avg-(a.length-1)*1.5)}
+function avgDiff(t,n,mode='fdr'){const g=gwList(n);return g.length?g.reduce((s,x)=>s+gwDiff(t,x,mode),0)/g.length:3}
+function played(t){let n=0;for(const k in S.idx)if(k.startsWith(t+'-'))n+=S.idx[k].filter(f=>f.fin).length;return n}
+function avail(p){
+  if(p.chance_of_playing_next_round!=null)return p.chance_of_playing_next_round/100;
+  return p.status==='a'?1:p.status==='d'?0.5:0;
+}
+function base(p){return 0.4*(+p.ep_next||0)+0.3*(+p.form||0)+0.3*(+p.points_per_game||0)}
+function expGw(p,g,first){
+  const a=first?avail(p):(1+avail(p))/2;
+  return tfx(p.team,g).reduce((s,f)=>s+base(p)*(1+(3-f.fdr)*0.12)*(f.home?1.05:0.97),0)*a;
+}
+function proj(p,n){return gwList(n).reduce((s,g,i)=>s+expGw(p,g,i===0),0)}
+const xgi=p=>+(p.expected_goal_involvements??((+p.expected_goals||0)+(+p.expected_assists||0)))||0;
+const fmtK=n=>n>=1e6?(n/1e6).toFixed(1)+'m':n>=1e3?Math.round(n/1e3)+'k':String(n);
+function plBtn(p){return `<button class="pl" data-p="${p.id}">${esc(p.web_name)}</button>`}
+
+function flags(p){
+  const o=[],ng=nextGw(),fx=tfx(p.team,ng);
+  const st={i:'Injured',s:'Suspended',u:'Unavailable',n:'Not in squad'};
+  if(st[p.status])o.push(['r',st[p.status],p.news||'Not expected to play']);
+  else if(p.status==='d')o.push(['a',`Doubtful ${p.chance_of_playing_next_round??50}%`,p.news||'Fitness doubt']);
+  if(!fx.length)o.push(['r','Blank GW'+ng,'No fixture next gameweek']);
+  if(fx.length>1)o.push(['g','Double GW'+ng,'Two fixtures next gameweek']);
+  const yc=p.yellow_cards||0;
+  if(ng<=19&&yc===4)o.push(['a','4 yellows','One more booking before the GW19 cut-off means a 1-match ban']);
+  else if(ng<=32&&yc===9)o.push(['a','9 yellows','One more booking before the GW32 cut-off means a 2-match ban']);
+  const tp=played(p.team);
+  if(p.status==='a'&&tp>2&&p.minutes>0){const sh=p.minutes/(tp*90);if(sh<0.45)o.push(['a','Rotation risk',`Played ${Math.round(sh*100)}% of available minutes`])}
+  if(+p.form<2&&p.minutes>270)o.push(['a','Low form',`Form ${p.form} pts per match over the last 30 days`]);
+  const d3=avgDiff(p.team,3);
+  if(d3>=3.8)o.push(['a','Tough run',`Average difficulty ${d3.toFixed(1)} over next 3 GWs`]);
+  else if(d3<=2.4)o.push(['g','Kind run',`Average difficulty ${d3.toFixed(1)} over next 3 GWs`]);
+  const net=(p.transfers_in_event||0)-(p.transfers_out_event||0);
+  if((p.cost_change_event||0)<0)o.push(['i','Price fell',`Down £${(-p.cost_change_event/10).toFixed(1)}m this GW`]);
+  else if(net<-60000)o.push(['i','Heavy selling',`${fmtK(-net)} net transfers out this GW, price drop risk`]);
+  else if(net>100000)o.push(['i','Rising',`${fmtK(net)} net transfers in, price rise likely`]);
+  return o;
+}
+const flagHtml=f=>f.map(x=>`<span class="fl ${x[0]}" title="${esc(x[2])}">${esc(x[1])}</span>`).join('');
+
+function squad(){
+  if(!S.picks?.picks)return null;
+  return S.picks.picks.map(k=>({...k,p:S.els[k.element]})).filter(k=>k.p);
+}
+function bank(){return S.picks?.entry_history?.bank??0}
+
+/* ---------- views ---------- */
+const V={};
+V.desk=()=>{
+  const sq=squad(),ng=nextGw(),H=cfg.horizon;
+  const eh=S.picks?.entry_history;
+  let k='';
+  if(S.entry){
+    k=`<div class="kpis">
+      <div class="kpi"><b>${S.entry.summary_overall_rank?Number(S.entry.summary_overall_rank).toLocaleString():'–'}</b><span>Overall rank</span></div>
+      <div class="kpi"><b>${eh?.points??S.entry.summary_event_points??'–'}</b><span>GW${eh?.event??''} points</span></div>
+      <div class="kpi"><b>${S.entry.summary_overall_points??'–'}</b><span>Total points</span></div>
+      <div class="kpi"><b>${money(bank())}</b><span>In the bank</span></div>
+      <div class="kpi"><b>${eh?money(eh.value):'–'}</b><span>Squad value</span></div>
+    </div>`;
+  }
+  let fl;
+  if(sq){
+    const rows=sq.map(k=>({k,f:flags(k.p)})).filter(r=>r.f.some(x=>x[0]!=='i'||true)&&r.f.length)
+      .sort((a,b)=>score(b.f)-score(a.f));
+    fl=rows.length?rows.map(({k,f})=>`<div class="flagrow"><div>${plBtn(k.p)} <span class="tag">${esc(short(k.p.team))} · ${POS[k.p.element_type]}${k.position>11?' · bench':''}</span></div><div>${flagHtml(f)}</div><div class="why">${esc(f.filter(x=>x[0]!=='g').map(x=>x[2]).slice(0,2).join(' · '))}</div></div>`).join('')
+      :'<p class="empty">No flags. Your squad looks clean for GW'+ng+'.</p>';
+  }else fl=`<p class="empty">Add your FPL team ID in <a href="#setup">Setup</a> to flag your own players.</p>`;
+  function score(f){return f.reduce((s,x)=>s+({r:10,a:3,g:0,i:1})[x[0]],0)}
+
+  const pool=sq?sq.filter(k=>k.position<=11).map(k=>k.p):Object.values(S.els).filter(p=>p.minutes>0);
+  const caps=pool.map(p=>({p,e:expGw(p,ng,true)})).sort((a,b)=>b.e-a.e).slice(0,5);
+  const capHtml=caps.map((c,i)=>`<tr><td>${i+1}</td><td>${plBtn(c.p)} <span class="tag">${esc(short(c.p.team))}</span></td><td>${gwCell(c.p.team,ng,'fdr')}</td><td class="n">${c.e.toFixed(1)}</td></tr>`).join('');
+
+  const teamsRun=Object.values(S.teams).map(t=>({t,d:avgDiff(t.id,H)})).sort((a,b)=>a.d-b.d);
+  const runBar=(r,c)=>`<div class="bar"><button class="pl" data-t="${r.t.id}">${esc(r.t.short_name)}</button><i class="${c}" style="width:${Math.max(6,(5-r.d)/4*100)}%"></i><span class="n">${r.d.toFixed(2)}</span></div>`;
+
+  let tr='';
+  if(sq){
+    const own=new Set(sq.map(k=>k.p.id)),cnt={};sq.forEach(k=>cnt[k.p.team]=(cnt[k.p.team]||0)+1);
+    let targets=sq.filter(k=>flags(k.p).some(x=>x[0]==='r'||(x[0]==='a'&&/Doubtful|Rotation|Low form/.test(x[1]))));
+    if(!targets.length)targets=sq.filter(k=>k.position<=11&&k.p.element_type>1).sort((a,b)=>proj(a.p,H)-proj(b.p,H)).slice(0,1);
+    tr=targets.slice(0,4).map(k=>{
+      const out=k.p,budget=out.now_cost+bank(),pOut=proj(out,H);
+      const c=Object.values(S.els).filter(p=>p.element_type===out.element_type&&!own.has(p.id)&&p.status==='a'&&p.minutes>0&&p.now_cost<=budget&&(p.team===out.team||(cnt[p.team]||0)<3))
+        .map(p=>({p,v:proj(p,H)})).sort((a,b)=>b.v-a.v).slice(0,3);
+      return `<div class="flagrow"><div><span class="mute small">Out</span> ${plBtn(out)} <span class="tag">${money(out.now_cost)} · proj ${pOut.toFixed(1)}</span></div>
+        <div class="small">${c.length?c.map(x=>`<span class="mute">In</span> ${plBtn(x.p)} <span class="tag">${esc(short(x.p.team))} ${money(x.p.now_cost)} · proj ${x.v.toFixed(1)} <span style="color:var(--ok)">+${(x.v-pOut).toFixed(1)}</span></span>`).join('<br>'):'No affordable replacement found'}</div></div>`;
+    }).join('');
+  }
+
+  return `${k}<div class="grid">
+    <section class="card"><h2>Squad flags</h2>${fl}</section>
+    <div class="stack">
+      <section class="card"><h2>Captain picks · GW${ng}</h2>
+        <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th>Fixture</th><th class="n">Proj</th></tr></thead><tbody>${capHtml}</tbody></table></div>
+        <p class="small mute">${sq?'From your starting XI.':'From all players, as no team is loaded.'} Projection explained below.</p></section>
+      ${V.remind()}
+    </div>
+    ${sq?`<section class="card"><h2>Transfer ideas · next ${H} GWs</h2>${tr}<p class="small mute">Budget = player's current price + bank. FPL's sell price can be lower than current price, so check before confirming.</p></section>`:''}
+    <section class="card"><h2>Fixture swings · next ${H} GWs</h2>
+      <h3>Easiest runs</h3>${teamsRun.slice(0,5).map(r=>runBar(r,'g')).join('')}
+      <h3 style="margin-top:14px">Hardest runs</h3>${teamsRun.slice(-5).reverse().map(r=>runBar(r,'h')).join('')}
+      <p class="small mute">Average FPL difficulty per gameweek (1 easy, 5 hard). Blank GW counts as 5; double GW is credited 1.5 easier.</p></section>
+  </div>
+  <section class="card" style="margin-top:16px"><details><summary>How the projection works</summary>
+  <p class="small">Base rate per match = 0.4 × FPL's own expected points (ep_next) + 0.3 × form + 0.3 × points per game. Each fixture multiplies that by 1 + (3 − difficulty) × 0.12, so a difficulty-2 game adds 12% and a difficulty-5 game removes 24%, plus 5% for home and −3% away. Double gameweeks add both fixtures; blanks score zero. The next gameweek is scaled by chance of playing; later gameweeks use half of the missing availability. It is a ranking aid, not a points prediction: it ignores minutes risk beyond FPL's status, set pieces and team news after the data refresh.</p></details></section>`;
+};
+
+V.remind=()=>{
+  const ev=S.events.filter(e=>new Date(e.deadline_time)>Date.now());
+  const n=ev[0];
+  let g='';
+  if(n){
+    const st=new Date(n.deadline_time),en=new Date(st.getTime()+30*60e3);
+    const f=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+    g=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('FPL '+n.name+' deadline')}&dates=${f(st)}/${f(en)}&details=${encodeURIComponent('Make transfers and pick your captain before the deadline.')}`;
+  }
+  const perm='Notification' in window?Notification.permission:'unsupported';
+  return `<section class="card"><h2>Reminders</h2>
+  <p class="small">${n?`${esc(n.name)} deadline: <b>${new Date(n.deadline_time).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</b> (your local time).`:'No upcoming deadlines found.'}</p>
+  <div class="row">
+    <button class="btn" id="ics">Download all deadlines (.ics)</button>
+    ${g?`<a class="btn alt" href="${esc(g)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Add next to Google Calendar</a>`:''}
+  </div>
+  <p class="small mute">The .ics file holds every remaining deadline with alerts ${cfg.remindH.map(h=>h+'h').join(' and ')} before. Import it once into Outlook, Google or your phone calendar and the reminders work even with this page closed.</p>
+  <div class="row"><button class="btn alt" id="notif">${cfg.notify&&perm==='granted'?'Browser alerts on':'Turn on browser alerts'}</button><span class="small mute">Pop-up alerts while this page is open in a tab. Status: ${esc(perm)}</span></div>
+  </section>`;
+};
+
+V.squad=()=>{
+  const sq=squad();
+  if(!sq)return `<section class="card"><p class="empty">No squad loaded. Enter your team ID in <a href="#setup">Setup</a>.</p></section>`;
+  const g=gwList(cfg.horizon),ng=nextGw();
+  const row=k=>{const p=k.p;return `<tr><td>${plBtn(p)}${k.is_captain?'<span class="cap" title="Captain">C</span>':k.is_vice_captain?'<span class="cap" title="Vice captain" style="background:var(--line);color:var(--ink)">V</span>':''}<br>${flagHtml(flags(p))}</td><td>${esc(short(p.team))}</td><td>${POS[p.element_type]}</td><td class="n">${money(p.now_cost)}</td><td class="n">${p.form}</td><td class="n">${p.total_points}</td><td class="n">${expGw(p,ng,true).toFixed(1)}</td>${g.map(x=>`<td>${gwCell(p.team,x,'fdr')}</td>`).join('')}</tr>`};
+  const head=`<thead><tr><th>Player</th><th>Club</th><th>Pos</th><th class="n">Price</th><th class="n">Form</th><th class="n">Pts</th><th class="n">Proj GW${ng}</th>${g.map(x=>`<th>GW${x}</th>`).join('')}</tr></thead>`;
+  const xi=sq.filter(k=>k.position<=11),bench=sq.filter(k=>k.position>11);
+  const chip=S.picks.active_chip;
+  return `<section class="card"><h2>${esc(S.entry?.name||'My squad')} · starting XI</h2>
+  ${chip?`<p><span class="fl g">Chip active: ${esc(chip)}</span></p>`:''}
+  <div class="scroll"><table>${head}<tbody>${xi.map(row).join('')}</tbody></table></div>
+  <h3 style="margin-top:18px">Bench</h3>
+  <div class="scroll"><table>${head}<tbody>${bench.map(row).join('')}</tbody></table></div>
+  <p class="small mute">Squad as picked for GW${S.picks.entry_history?.event??''}. Hover a fixture for opponent and difficulty; hover a flag for the reason. Fixture horizon is set in Setup.</p></section>`;
+};
+
+V.fixtures=()=>{
+  const H=cfg.horizon,g=gwList(H),m=cfg.fxMode;
+  const mine=new Set((squad()||[]).map(k=>k.p.team));
+  const rows=Object.values(S.teams).map(t=>({t,d:avgDiff(t.id,H,m)}));
+  rows.sort(cfg.fxSort==='easy'?(a,b)=>a.d-b.d:cfg.fxSort==='hard'?(a,b)=>b.d-a.d:(a,b)=>a.t.name.localeCompare(b.t.name));
+  const seg=(k,opts)=>`<div class="seg" role="group">${opts.map(([v,l])=>`<button data-set="${k}" data-v="${v}" aria-pressed="${cfg[k]===v||String(cfg[k])===v}">${l}</button>`).join('')}</div>`;
+  return `<section class="card"><h2>Fixture ticker</h2>
+  <div class="row" style="margin-bottom:12px">
+    ${seg('fxMode',[['fdr','FPL difficulty'],['att','For attackers'],['def','For defenders']])}
+    ${seg('fxSort',[['easy','Easiest first'],['hard','Hardest first'],['az','A–Z']])}
+    ${seg('horizon',[['3','3 GWs'],['5','5 GWs'],['8','8 GWs']])}
+  </div>
+  <div class="scroll"><table><thead><tr><th>Club</th>${g.map(x=>`<th>GW${x}</th>`).join('')}<th class="n">Avg</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr class="${mine.has(r.t.id)?'mine':''}"><td><button class="pl" data-t="${r.t.id}">${esc(r.t.name)}</button></td>${g.map(x=>`<td>${gwCell(r.t.id,x,m)}</td>`).join('')}<td class="n">${r.d.toFixed(2)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="small mute">"For attackers" rates each game by the opponent's defensive strength (home or away); "For defenders" uses the opponent's attacking strength. Both come from FPL's team strength ratings, scaled 1–5. Green bar = a club you own players from.</p></section>`;
+};
+
+const PF=Object.assign({q:'',pos:'',team:'',max:'',sort:'proj',avail:true},LS.get('pf',{}));
+V.players=()=>{
+  const H=cfg.horizon;
+  const teamOpts=Object.values(S.teams).sort((a,b)=>a.name.localeCompare(b.name)).map(t=>`<option value="${t.id}" ${String(PF.team)===String(t.id)?'selected':''}>${esc(t.name)}</option>`).join('');
+  return `<section class="card"><h2>Player explorer</h2>
+  <div class="row" style="margin-bottom:12px">
+    <label class="f">Search<input type="search" id="pq" value="${esc(PF.q)}" placeholder="Name"></label>
+    <label class="f">Position<select id="ppos"><option value="">All</option>${[1,2,3,4].map(i=>`<option value="${i}" ${String(PF.pos)===String(i)?'selected':''}>${POS[i]}</option>`).join('')}</select></label>
+    <label class="f">Club<select id="pteam"><option value="">All</option>${teamOpts}</select></label>
+    <label class="f">Max price (£m)<input type="number" id="pmax" step="0.5" min="3.5" max="16" value="${esc(PF.max)}" style="width:110px"></label>
+    <label class="f">Sort by<select id="psort">${[['proj',`Projection next ${H}`],['value','Projection per £m'],['total_points','Total points'],['form','Form'],['ppg','Points per game'],['xgi','xGI'],['own','Ownership']].map(([v,l])=>`<option value="${v}" ${PF.sort===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="row small" style="gap:6px;margin-top:18px"><input type="checkbox" id="pav" ${PF.avail?'checked':''} style="width:20px;height:20px"> Available only</label>
+  </div>
+  <div id="ptab"></div></section>`;
+};
+function playersTable(){
+  const H=cfg.horizon,own=new Set((squad()||[]).map(k=>k.p.id)),q=PF.q.trim().toLowerCase();
+  let a=Object.values(S.els).filter(p=>(!PF.pos||p.element_type==PF.pos)&&(!PF.team||p.team==PF.team)&&(!PF.max||p.now_cost<=PF.max*10)&&(!PF.avail||p.status==='a')&&(!q||(p.web_name+' '+p.first_name+' '+p.second_name).toLowerCase().includes(q)));
+  a=a.map(p=>({p,pr:proj(p,H)}));
+  const key={proj:x=>x.pr,value:x=>x.pr/(x.p.now_cost/10),total_points:x=>x.p.total_points,form:x=>+x.p.form,ppg:x=>+x.p.points_per_game,xgi:x=>xgi(x.p),own:x=>+x.p.selected_by_percent}[PF.sort];
+  a.sort((x,y)=>key(y)-key(x));
+  const g=gwList(3);
+  $('#ptab').innerHTML=a.length?`<div class="scroll"><table><thead><tr><th>Player</th><th>Club</th><th>Pos</th><th class="n">Price</th><th class="n">Pts</th><th class="n">Form</th><th class="n">PPG</th><th class="n">xGI</th><th class="n">Mins</th><th class="n">Own %</th><th>Next 3</th><th class="n">Proj ${H}</th></tr></thead><tbody>
+  ${a.slice(0,60).map(({p,pr})=>`<tr class="${own.has(p.id)?'mine':''}"><td>${plBtn(p)} ${flagHtml(flags(p).filter(f=>f[0]==='r'||/Doubtful/.test(f[1])))}</td><td>${esc(short(p.team))}</td><td>${POS[p.element_type]}</td><td class="n">${money(p.now_cost)}</td><td class="n">${p.total_points}</td><td class="n">${p.form}</td><td class="n">${p.points_per_game}</td><td class="n">${xgi(p).toFixed(2)}</td><td class="n">${p.minutes}</td><td class="n">${p.selected_by_percent}</td><td>${g.map(x=>gwCell(p.team,x,'fdr')).join('')}</td><td class="n"><b>${pr.toFixed(1)}</b></td></tr>`).join('')}
+  </tbody></table></div><p class="small mute">Showing ${Math.min(60,a.length)} of ${a.length}. Green bar = already in your squad.</p>`:'<p class="empty">No players match these filters. Clear the search or raise the max price.</p>';
+}
+
+let clubSel=null;
+function leagueTable(){
+  const t={};for(const id in S.teams)t[id]={id:+id,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};
+  for(const f of S.fx)if(f.finished&&f.team_h_score!=null){
+    const h=t[f.team_h],a=t[f.team_a],hs=f.team_h_score,as=f.team_a_score;if(!h||!a)continue;
+    h.p++;a.p++;h.gf+=hs;h.ga+=as;a.gf+=as;a.ga+=hs;
+    if(hs>as){h.w++;a.l++;h.pts+=3}else if(hs<as){a.w++;h.l++;a.pts+=3}else{h.d++;a.d++;h.pts++;a.pts++}
+  }
+  return Object.values(t).sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf);
+}
+function lastResults(t,n){const a=[];for(let g=38;g>=1&&a.length<n;g--)tfx(t,g).filter(f=>f.fin).forEach(f=>a.push(f));return a.slice(0,n)}
+V.clubs=()=>{
+  const tbl=leagueTable();
+  const mine=(squad()||[]).map(k=>k.p.team);
+  if(!clubSel||!S.teams[clubSel])clubSel=mine[0]||tbl[0]?.id;
+  const t=S.teams[clubSel],rank=tbl.findIndex(r=>r.id===t.id)+1;
+  const res=lastResults(t.id,6);
+  const gf=res.reduce((s,f)=>s+f.gf,0),ga=res.reduce((s,f)=>s+f.ga,0);
+  const T=Object.values(S.teams);
+  const sb=(lab,v,arr)=>{const mn=Math.min(...arr),mx=Math.max(...arr);return `<div class="bar"><span class="small">${lab}</span><i style="width:${8+92*(v-mn)/((mx-mn)||1)}%"></i><span class="n small">${v}</span></div>`};
+  const top=Object.values(S.els).filter(p=>p.team===t.id).sort((a,b)=>b.total_points-a.total_points).slice(0,6);
+  const up=gwList(6);
+  return `<div class="grid">
+  <section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(t.name)}</h2>
+   <select id="clubPick" aria-label="Choose club">${T.sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<option value="${x.id}" ${x.id===t.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+   <div class="kpis" style="margin-top:14px"><div class="kpi"><b>${rank||'–'}</b><span>League position</span></div><div class="kpi"><b>${res.length?(gf/res.length).toFixed(1):'–'}</b><span>Scored per game, last ${res.length}</span></div><div class="kpi"><b>${res.length?(ga/res.length).toFixed(1):'–'}</b><span>Conceded per game, last ${res.length}</span></div></div>
+   <h3>Recent results</h3>
+   <div class="small">${res.length?res.map(f=>`<div style="margin:4px 0"><span class="form ${f.gf>f.ga?'W':f.gf<f.ga?'L':'D'}">${f.gf>f.ga?'W':f.gf<f.ga?'L':'D'}</span> GW${f.ev} ${f.gf}–${f.ga} vs ${esc(S.teams[f.opp]?.name)} (${f.home?'H':'A'})</div>`).join(''):'No results yet.'}</div>
+   <h3 style="margin-top:14px">Upcoming</h3><div>${up.map(g=>`<div class="small" style="margin:3px 0">GW${g} ${gwCell(t.id,g,'fdr')}</div>`).join('')}</div>
+  </section>
+  <section class="card"><h2>Strength ratings</h2><p class="small mute">FPL's ratings against the league range. Higher attack = more goals expected; higher defence = harder to score against.</p>
+   ${sb('Attack home',t.strength_attack_home,T.map(x=>x.strength_attack_home))}${sb('Attack away',t.strength_attack_away,T.map(x=>x.strength_attack_away))}${sb('Defence home',t.strength_defence_home,T.map(x=>x.strength_defence_home))}${sb('Defence away',t.strength_defence_away,T.map(x=>x.strength_defence_away))}
+   <h3 style="margin-top:16px">Top FPL players</h3>
+   <div class="scroll"><table><tbody>${top.map(p=>`<tr><td>${plBtn(p)} ${flagHtml(flags(p).filter(f=>f[0]==='r'||/Doubtful/.test(f[1])))}</td><td>${POS[p.element_type]}</td><td class="n">${money(p.now_cost)}</td><td class="n">${p.total_points} pts</td></tr>`).join('')}</tbody></table></div>
+  </section>
+  <section class="card" style="grid-column:1/-1"><h2>League table</h2><p class="small mute">Calculated from finished fixtures in the FPL feed.</p>
+   <div class="scroll"><table><thead><tr><th class="n">#</th><th>Club</th><th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th><th class="n">GF</th><th class="n">GA</th><th class="n">GD</th><th class="n">Pts</th><th>Form</th></tr></thead><tbody>
+   ${tbl.map((r,i)=>`<tr class="${mine.includes(r.id)?'mine':''}"><td class="n">${i+1}</td><td><button class="pl" data-t="${r.id}">${esc(S.teams[r.id].name)}</button></td><td class="n">${r.p}</td><td class="n">${r.w}</td><td class="n">${r.d}</td><td class="n">${r.l}</td><td class="n">${r.gf}</td><td class="n">${r.ga}</td><td class="n">${r.gf-r.ga}</td><td class="n"><b>${r.pts}</b></td><td>${lastResults(r.id,5).reverse().map(f=>{const c=f.gf>f.ga?'W':f.gf<f.ga?'L':'D';return `<span class="form ${c}">${c}</span>`}).join('')}</td></tr>`).join('')}
+   </tbody></table></div></section></div>`;
+};
+
+const WORKER=`// Cloudflare Worker: free CORS relay for the FPL API
+export default {
+  async fetch(req) {
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+    const u = new URL(req.url);
+    const target = "https://fantasy.premierleague.com/api" + u.pathname + u.search;
+    const r = await fetch(target, { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: 300, cacheEverything: true } });
+    const h = new Headers(r.headers);
+    for (const [k, v] of Object.entries(cors)) h.set(k, v);
+    return new Response(r.body, { status: r.status, headers: h });
+  }
+};`;
+V.setup=()=>`<div class="grid">
+  <section class="card"><h2>Your team</h2>
+   <label class="f">FPL team ID<input type="text" id="tid" inputmode="numeric" value="${esc(cfg.teamId)}" placeholder="e.g. 1234567"></label>
+   <p class="small mute">Open the Points page on the FPL site. The number after <code>/entry/</code> in the address is your ID.</p>
+   <label class="f">Planning horizon<select id="hz">${[3,4,5,6,8].map(n=>`<option ${+cfg.horizon===n?'selected':''}>${n}</option>`).join('')}</select></label>
+   <fieldset style="border:0;padding:0;margin:14px 0 0"><legend class="small mute">Reminder alerts before deadline</legend>
+   <div class="row">${[48,24,6,2,1].map(h=>`<label class="row small" style="gap:6px"><input type="checkbox" data-rh="${h}" ${cfg.remindH.includes(h)?'checked':''} style="width:20px;height:20px">${h}h</label>`).join('')}</div></fieldset>
+   <div class="row" style="margin-top:16px"><button class="btn" id="saveT">Save and reload</button><button class="btn alt" id="reload">Refresh data</button></div>
+   <p class="small mute">${S.updated?'Last loaded '+S.updated.toLocaleTimeString():''}${S.demo?' · sample data':' · live FPL data'}</p>
+  </section>
+  <section class="card"><h2>Data connection</h2>
+   <p class="small">The FPL site does not let other web pages read its data directly, so requests go through a relay. Public relays are free but sometimes down. The app tries the next one automatically.</p>
+   <label class="f">Relay<select id="px">${Object.entries(PROXIES).map(([k,v])=>`<option value="${k}" ${cfg.proxy===k?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+   <label class="f" style="margin-top:10px">Your Worker address<input type="url" id="cw" value="${esc(cfg.custom)}" placeholder="https://fpl-relay.yourname.workers.dev"></label>
+   <details style="margin-top:12px"><summary>Set up your own relay (5 minutes, free)</summary>
+    <ol class="small"><li>Sign up at dash.cloudflare.com and open Workers &amp; Pages.</li><li>Create a Worker, choose "Hello World", then Edit code.</li><li>Replace everything with the code below and Deploy.</li><li>Paste the workers.dev address above and pick "My Cloudflare Worker".</li></ol>
+    <div class="row"><button class="btn alt" id="cpW">Copy code</button></div>
+    <pre style="font-size:12px;background:var(--bg);padding:10px;border-radius:8px"><code>${esc(WORKER)}</code></pre></details>
+  </section></div>`;
+
+/* ---------- player modal ---------- */
+async function openPlayer(id){
+  const p=S.els[id];if(!p)return;
+  const dlg=$('#dlg');
+  $('#dlgIn').innerHTML=head(p)+'<div class="db"><p class="empty">Loading history…</p></div>';
+  if(!dlg.open)try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}
+  let sm=S.sum[id];
+  if(sm===undefined){try{sm=S.demo?demoSummary(p):await api(`element-summary/${id}/`)}catch(e){sm=null}S.sum[id]=sm}
+  if(S.els[id]!==p)return;
+  const hist=sm?.history||[];
+  const byGw={};hist.forEach(h=>byGw[h.round]=(byGw[h.round]||0)+h.total_points);
+  const gws=Object.keys(byGw).map(Number).sort((a,b)=>a-b).slice(-12);
+  const mx=Math.max(4,...gws.map(g=>byGw[g]));
+  const tiles=[['Points',p.total_points],['Form',p.form],['Per game',p.points_per_game],['Minutes',p.minutes],['Goals',p.goals_scored],['Assists',p.assists],['xG',(+p.expected_goals||0).toFixed(2)],['xA',(+p.expected_assists||0).toFixed(2)],['Clean sheets',p.clean_sheets],['Bonus',p.bonus],['Own %',p.selected_by_percent],['Yellows',p.yellow_cards]];
+  const fl=flags(p);
+  $('#dlgIn').innerHTML=head(p)+`<div class="db">
+   ${fl.length?`<div>${fl.map(f=>`<div class="small" style="margin:3px 0"><span class="fl ${f[0]}">${esc(f[1])}</span> ${esc(f[2])}</div>`).join('')}</div>`:''}
+   <div class="kpis" style="margin:0">${tiles.map(t=>`<div class="kpi"><b>${esc(t[1]??'–')}</b><span>${t[0]}</span></div>`).join('')}</div>
+   <div><h3>Points per gameweek</h3>${gws.length?`<div class="pts">${gws.map(g=>`<div style="height:${Math.max(2,byGw[g]/mx*100)}%" title="GW${g}: ${byGw[g]} pts"></div>`).join('')}</div><div class="ptl">${gws.map(g=>`<span>${g}</span>`).join('')}</div>`:'<p class="mute small">No match history available.</p>'}</div>
+   ${hist.length?`<div><h3>Recent matches</h3><div class="scroll"><table><thead><tr><th>GW</th><th>Opponent</th><th class="n">Mins</th><th class="n">G</th><th class="n">A</th><th class="n">CS</th><th class="n">Bonus</th><th class="n">Pts</th></tr></thead><tbody>${hist.slice(-6).reverse().map(h=>`<tr><td>${h.round}</td><td>${esc(short(h.opponent_team))} (${h.was_home?'H':'A'}) ${h.team_h_score!=null?`<span class="mute">${h.was_home?h.team_h_score+'–'+h.team_a_score:h.team_a_score+'–'+h.team_h_score}</span>`:''}</td><td class="n">${h.minutes}</td><td class="n">${h.goals_scored}</td><td class="n">${h.assists}</td><td class="n">${h.clean_sheets}</td><td class="n">${h.bonus}</td><td class="n"><b>${h.total_points}</b></td></tr>`).join('')}</tbody></table></div></div>`:''}
+   <div><h3>Upcoming fixtures</h3>${gwList(6).map(g=>{const a=tfx(p.team,g);return `<div class="small" style="margin:4px 0">GW${g} ${gwCell(p.team,g,'fdr')} ${a.map(f=>{const o=S.teams[f.opp];return `<span class="mute">${esc(o.name)}: attack ${f.home?o.strength_attack_away:o.strength_attack_home}, defence ${f.home?o.strength_defence_away:o.strength_defence_home}</span>`}).join(' · ')} <b style="float:right">${expGw(p,g,g===nextGw()).toFixed(1)}</b></div>`}).join('')}<p class="small mute">Right column: projected points for that gameweek.</p></div>
+   ${sm?.history_past?.length?`<div><h3>Past seasons</h3><div class="scroll"><table><thead><tr><th>Season</th><th class="n">Pts</th><th class="n">Mins</th><th class="n">G</th><th class="n">A</th><th class="n">End price</th></tr></thead><tbody>${sm.history_past.slice(-5).reverse().map(h=>`<tr><td>${esc(h.season_name)}</td><td class="n">${h.total_points}</td><td class="n">${h.minutes}</td><td class="n">${h.goals_scored}</td><td class="n">${h.assists}</td><td class="n">${money(h.end_cost)}</td></tr>`).join('')}</tbody></table></div></div>`:''}
+  </div>`;
+  function head(p){return `<div class="dh"><div><h2>${esc(p.first_name)} ${esc(p.second_name)}</h2><p>${esc(S.teams[p.team]?.name)} · ${POS[p.element_type]} · ${money(p.now_cost)}${p.cost_change_start?` (${p.cost_change_start>0?'+':''}${(p.cost_change_start/10).toFixed(1)} this season)`:''}</p>${p.news?`<p>${esc(p.news)}</p>`:''}</div><button class="x" id="dlgX" aria-label="Close">×</button></div>`}
+}
+
+/* ---------- reminders ---------- */
+function tick(){
+  const n=S.events.find(e=>new Date(e.deadline_time)>Date.now());
+  if(!n){$('#cd').textContent='Season over';$('#dlWhen').textContent='';return}
+  const dl=new Date(n.deadline_time),ms=dl-Date.now();
+  const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,s=Math.floor(ms/1e3)%60,p=x=>String(x).padStart(2,'0');
+  $('#dlLab').textContent=n.name+' deadline';
+  $('#cd').textContent=(d?d+'d ':'')+p(h)+':'+p(m)+':'+p(s);
+  $('#cd').classList.toggle('urgent',ms<864e5);
+  $('#dlWhen').textContent=dl.toLocaleString([], {weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  if(cfg.notify&&'Notification' in window&&Notification.permission==='granted'){
+    const due=cfg.remindH.filter(x=>ms<=x*36e5&&!LS.get(`n${n.id}-${x}`,false));
+    if(due.length){due.forEach(x=>LS.set(`n${n.id}-${x}`,true));try{new Notification('FPL deadline in '+(d?d+'d ':'')+h+'h '+m+'m',{body:n.name+': make transfers and set your captain.'})}catch(e){}}
+  }
+}
+function ics(){
+  const f=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const now=f(new Date());
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FPL Gameweek Desk//EN','CALSCALE:GREGORIAN'];
+  S.events.filter(e=>new Date(e.deadline_time)>Date.now()).forEach(e=>{
+    const st=new Date(e.deadline_time),en=new Date(st.getTime()+30*60e3);
+    L.push('BEGIN:VEVENT',`UID:fpl-${st.getUTCFullYear()}-gw${e.id}@gwdesk`,`DTSTAMP:${now}`,`DTSTART:${f(st)}`,`DTEND:${f(en)}`,`SUMMARY:FPL ${e.name} deadline`,'DESCRIPTION:Make transfers and pick your captain before the deadline.');
+    cfg.remindH.forEach(h=>L.push('BEGIN:VALARM','ACTION:DISPLAY',`TRIGGER:-PT${h}H`,`DESCRIPTION:FPL ${e.name} deadline in ${h}h`,'END:VALARM'));
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  const blob=new Blob([L.join('\r\n')],{type:'text/calendar'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='fpl-deadlines.ics';document.body.appendChild(a);a.click();a.remove();
+  banner('Calendar file created. If no download appeared, this preview blocks downloads; it works on the hosted page.');setTimeout(()=>banner(S.demo?$('#banner').innerHTML:''),6000);
+}
+
+/* ---------- router & events ---------- */
+const VIEWS=['desk','squad','fixtures','players','clubs','setup'];
+function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'desk'}
+function render(){
+  const v=view();
+  document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(!S.events.length){$('#app').innerHTML='<p class="empty">Loading FPL data…</p>';return}
+  $('#app').innerHTML=V[v]();
+  if(v==='players')playersTable();
+  $('#who').textContent=S.entry?`${S.entry.name||''}${S.entry.player_first_name?' · '+S.entry.player_first_name+' '+S.entry.player_last_name:''}${S.demo?' · sample':''}`:'Fantasy Premier League decision helper';
+}
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button,a');if(!t)return;
+  if(t.dataset.p){openPlayer(+t.dataset.p);return}
+  if(t.dataset.t){clubSel=+t.dataset.t;$('#dlg').open&&$('#dlg').close();if(view()==='clubs')render();else location.hash='clubs';return}
+  if(t.id==='dlgX'){$('#dlg').close();return}
+  if(t.dataset.set){const k=t.dataset.set;cfg[k]=k==='horizon'?+t.dataset.v:t.dataset.v;save();render();return}
+  if(t.id==='ics'){ics();return}
+  if(t.id==='notif'){
+    if(!('Notification' in window)){banner('This browser does not support notifications. Use the calendar file instead.');return}
+    try{const r=await Notification.requestPermission();cfg.notify=r==='granted';save();render();if(r!=='granted')banner('Notifications were not allowed here. The calendar file is the dependable option.')}catch(err){banner('Notifications are blocked in this preview. Use the calendar file, or enable alerts on the hosted page.')}
+    return}
+  if(t.id==='saveT'){
+    cfg.teamId=$('#tid').value.trim().replace(/\D/g,'');cfg.horizon=+$('#hz').value;cfg.proxy=$('#px').value;cfg.custom=$('#cw').value.trim();
+    cfg.remindH=[...document.querySelectorAll('[data-rh]:checked')].map(x=>+x.dataset.rh).sort((a,b)=>b-a);if(!cfg.remindH.length)cfg.remindH=[24];
+    save();load();return}
+  if(t.id==='reload'){load();return}
+  if(t.id==='cpW'){try{await navigator.clipboard.writeText(WORKER);t.textContent='Copied'}catch(err){t.textContent='Select the code and copy it'}return}
+});
+document.addEventListener('input',e=>{
+  const id=e.target.id,m={pq:'q',ppos:'pos',pteam:'team',pmax:'max',psort:'sort',pav:'avail'};
+  if(m[id]){PF[m[id]]=e.target.type==='checkbox'?e.target.checked:e.target.value;LS.set('pf',PF);playersTable()}
+  if(id==='clubPick'){clubSel=+e.target.value;render()}
+});
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')e.target.close()});
+
+/* ---------- sample data (used only when live data is unreachable) ---------- */
+function demo(){
+  let s=20261;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+  const TN=[['Arsenal','ARS'],['Aston Villa','AVL'],['Bournemouth','BOU'],['Brentford','BRE'],['Brighton','BHA'],['Burnley','BUR'],['Chelsea','CHE'],['Crystal Palace','CRY'],['Everton','EVE'],['Fulham','FUL'],['Leeds','LEE'],['Liverpool','LIV'],['Man City','MCI'],['Man Utd','MUN'],['Newcastle','NEW'],["Nott'm Forest",'NFO'],['Sunderland','SUN'],['Spurs','TOT'],['West Ham','WHU'],['Wolves','WOL']];
+  const Q=[.9,.72,.5,.55,.6,.2,.75,.5,.4,.48,.3,.88,.92,.62,.7,.52,.33,.6,.38,.25];
+  const teams=TN.map((t,i)=>{const q=Q[i];return {id:i+1,name:t[0],short_name:t[1],strength:1+Math.round(q*4),strength_attack_home:Math.round(1040+q*330+R()*30),strength_attack_away:Math.round(1010+q*320+R()*30),strength_defence_home:Math.round(1050+q*320+R()*30),strength_defence_away:Math.round(1020+q*320+R()*30)}});
+  const NG=17,first=new Date(Date.now()+29.5*36e5);first.setMinutes(30,0,0);
+  const events=[];for(let g=1;g<=38;g++){const d=new Date(first.getTime()+(g-NG)*7*864e5);events.push({id:g,name:'Gameweek '+g,deadline_time:d.toISOString(),finished:g<NG,is_current:g===NG-1,is_next:g===NG})}
+  const ids=teams.map(t=>t.id),f=[];let fid=1;
+  let rot=ids.slice(1);
+  for(let r=0;r<19;r++){
+    const arr=[ids[0],...rot];
+    for(let i=0;i<10;i++){let h=arr[i],a=arr[19-i];if((r+i)%2){[h,a]=[a,h]}f.push({id:fid++,event:r+1,team_h:h,team_a:a})}
+    rot=[rot[rot.length-1],...rot.slice(0,-1)];
+  }
+  f.slice(0,190).forEach(x=>f.push({id:fid++,event:x.event+19,team_h:x.team_a,team_a:x.team_h}));
+  const mv=f.find(x=>x.event===18);mv.event=21;
+  const q=t=>Q[t-1];
+  f.forEach(x=>{
+    x.team_h_difficulty=Math.min(5,Math.max(2,Math.round(1.6+q(x.team_a)*3.4)));
+    x.team_a_difficulty=Math.min(5,Math.max(2,Math.round(1.9+q(x.team_h)*3.4)));
+    const day=events[x.event-1].deadline_time;x.kickoff_time=new Date(new Date(day).getTime()+3*36e5).toISOString();
+    x.finished=x.event<NG;
+    if(x.finished){x.team_h_score=Math.floor(R()*3.2*(q(x.team_h)+.35)/(q(x.team_a)+.6));x.team_a_score=Math.floor(R()*2.8*(q(x.team_a)+.3)/(q(x.team_h)+.6))}else{x.team_h_score=null;x.team_a_score=null}
+  });
+  const SN=['Silva','Okafor','Hansen','Moreau','Reyes','Kovac','Bennett','Duarte','Lindqvist','Nwosu','Ferreira','Walsh','Tanaka','Müller','Costa','Hughes','Diallo','Petrov','Ramos','Ward','Mensah','Novak','Garcia','Clarke','Ivanov','Sato','Barros','Keane','Larsen','Achebe'];
+  const FN='ABCDEFGHJKLMNOPRST';
+  const els=[];let eid=1;
+  teams.forEach(t=>{
+    const qq=Q[t.id-1];
+    [[1,2],[2,5],[3,5],[4,3]].forEach(([pos,n])=>{for(let j=0;j<n;j++){
+      const sk=R()*.7+(j===0?.3:0),starter=j<(pos===1?1:pos===4?1:pos===2?4:3)||R()>.7;
+      const lo={1:40,2:40,3:45,4:45}[pos],span={1:15,2:30,3:85,4:100}[pos];
+      const cost=Math.round((lo+span*sk*(0.4+qq*.6))/5)*5;
+      const ppg=+(starter?(1.5+sk*4.5*(0.5+qq*.6)):(0.4+R()*1.5)).toFixed(1);
+      const mins=starter?Math.round(1100+R()*340):Math.round(R()*500);
+      const apps=Math.max(1,Math.round(mins/80));
+      const r=R(),status=r<.05?'i':r<.12?'d':r<.13?'s':'a';
+      const sec=SN[Math.floor(R()*SN.length)];
+      els.push({id:eid++,web_name:sec,first_name:FN[Math.floor(R()*FN.length)]+'.',second_name:sec,team:t.id,element_type:pos,now_cost:cost,cost_change_start:Math.round((R()-.5)*6),cost_change_event:R()<.1?(R()<.5?-1:1):0,
+        total_points:Math.round(ppg*apps),points_per_game:String(ppg),form:String(Math.max(0,+(ppg+(R()-.5)*3).toFixed(1))),ep_next:String(Math.max(0,+(ppg*(0.8+R()*.4)).toFixed(1))),
+        selected_by_percent:(Math.min(70,Math.pow(sk,3)*60*qq+R()*2)).toFixed(1),status,chance_of_playing_next_round:status==='a'?null:status==='d'?(R()<.5?50:75):0,
+        news:status==='i'?'Hamstring injury - expected back in 3 weeks':status==='d'?'Knock - 50% chance of playing':status==='s'?'Suspended for 1 match':'',
+        minutes:mins,goals_scored:pos>2?Math.round(sk*apps*(pos===4?.5:.25)):Math.round(R()*2),assists:Math.round(sk*apps*.2),clean_sheets:pos<3?Math.round(apps*qq*.4):0,bonus:Math.round(sk*apps*.4),
+        yellow_cards:Math.floor(R()*R()*6),expected_goals:(sk*apps*(pos===4?.5:pos===3?.25:.05)).toFixed(2),expected_assists:(sk*apps*.15).toFixed(2),expected_goal_involvements:null,
+        transfers_in_event:Math.round(R()*R()*200000),transfers_out_event:Math.round(R()*R()*150000)});
+    }});
+  });
+  els.forEach(e=>e.expected_goal_involvements=(+e.expected_goals+ +e.expected_assists).toFixed(2));
+  const need={1:2,2:5,3:5,4:3},cnt={},pick=[];
+  const inj=els.find(e=>e.status==='i'&&e.element_type===3);if(inj){pick.push(inj);need[3]--;cnt[inj.team]=1}
+  const blankT=[mv.team_h];
+  [...els].sort((a,b)=>(+b.points_per_game+R()*2)-(+a.points_per_game+R()*2)).forEach(e=>{
+    if(pick.length>=15||pick.includes(e)||!need[e.element_type]||(cnt[e.team]||0)>=3)return;
+    if(e.now_cost>110&&pick.filter(x=>x.now_cost>100).length>=2)return;
+    pick.push(e);need[e.element_type]--;cnt[e.team]=(cnt[e.team]||0)+1;
+  });
+  if(!pick.some(e=>blankT.includes(e.team))){const b=els.find(e=>e.team===blankT[0]&&e.element_type===2);const i=pick.findIndex(e=>e.element_type===2&&e!==inj);if(b&&i>=0)pick[i]=b}
+  const order=[...pick].sort((a,b)=>a.element_type-b.element_type);
+  const gk=order.filter(e=>e.element_type===1),df=order.filter(e=>e.element_type===2),md=order.filter(e=>e.element_type===3),fw=order.filter(e=>e.element_type===4);
+  const xi=[gk[0],...df.slice(0,4),...md.slice(0,4),...fw.slice(0,2)],bench=[gk[1],df[4],md[4],fw[2]];
+  const all=[...xi,...bench];const capI=xi.reduce((b,e,i)=>+e.form>+xi[b].form?i:b,1);
+  const picks={active_chip:null,entry_history:{event:NG-1,points:61,bank:15,value:all.reduce((s,e)=>s+e.now_cost,0)},picks:all.map((e,i)=>({element:e.id,position:i+1,multiplier:i<11?(i===capI?2:1):0,is_captain:i===capI,is_vice_captain:i===(capI===1?2:1)}))};
+  const entry={name:'Sample XI',player_first_name:'Sample',player_last_name:'Manager',summary_overall_rank:184233,summary_event_points:61,summary_overall_points:1004};
+  return {b:{teams,elements:els,events},f,entry,picks};
+}
+function demoSummary(p){
+  let s=p.id*7919;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+  const history=[];
+  for(let g=1;g<nextGw();g++)tfx(p.team,g).forEach(f=>{
+    const mins=p.minutes>900?(R()<.85?90:Math.round(R()*70)):(R()<.4?Math.round(R()*90):0);
+    const gs=mins&&p.element_type>2&&R()<(+p.points_per_game/14)?1:0,as=mins&&R()<.15?1:0,cs=mins>=60&&f.ga===0&&p.element_type<4?1:0;
+    const pts=mins?(mins>=60?2:1)+gs*({1:10,2:6,3:5,4:4}[p.element_type])+as*3+cs*({1:4,2:4,3:1,4:0}[p.element_type])+(R()<.15?Math.ceil(R()*3):0):0;
+    history.push({round:g,opponent_team:f.opp,was_home:f.home,minutes:mins,goals_scored:gs,assists:as,clean_sheets:cs,bonus:0,total_points:pts,team_h_score:f.home?f.gf:f.ga,team_a_score:f.home?f.ga:f.gf});
+  });
+  const history_past=['2023/24','2024/25','2025/26'].map(n=>({season_name:n,total_points:Math.round(40+R()*160),minutes:Math.round(800+R()*2400),goals_scored:Math.round(R()*12),assists:Math.round(R()*8),end_cost:p.now_cost-Math.round(R()*10)}));
+  return {history,history_past};
+}
+
+setInterval(tick,1000);
+render();load();
+}
+</script>
+</body>
+</html>
