@@ -39,16 +39,21 @@ header{background:var(--pl);color:#fff}
 nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
 nav a{flex:none;color:#e9dcec;text-decoration:none;padding:12px 16px;font-weight:600;border-radius:8px 8px 0 0;min-height:44px}
 nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.conn{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:5px 12px;border-radius:99px;background:#ffffff1f;color:#fff;font-size:13px;font-weight:600;text-decoration:none;min-height:32px}
+.conn i{width:10px;height:10px;border-radius:50%;background:#bbb;flex:none}
+.conn.g i{background:var(--acc)}.conn.a i{background:#ffb547}.conn.r i{background:#ff4d8d}
+.conn.w i{animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
 #banner{display:none;margin:14px 0 0;padding:12px 14px;border-radius:10px;background:light-dark(#fff3d6,#3a2a06);color:light-dark(#5a3d00,#ffe2a3);font-size:15px}
 #banner.on{display:block}
 #banner b{font-weight:700}
-@media(max-width:600px){.dl{text-align:left}.dl .cd{font-size:42px}.brand h1{font-size:36px}}
+@media(max-width:600px){.dl{text-align:left}.dl .cd{font-size:42px}.brand h1{font-size:30px}.top{padding-top:14px;padding-bottom:12px;gap:10px}}
 </style>
 <header>
   <div class="wrap top">
     <div class="brand">
       <h1>FPL <b>Gameweek</b> Desk</h1>
       <p id="who">Fantasy Premier League decision helper</p>
+      <a id="conn" class="conn w" href="#setup"><i></i>Connecting…</a>
     </div>
     <div class="dl" aria-live="polite">
       <div class="lab" id="dlLab">Next deadline</div>
@@ -102,6 +107,32 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 .seg button[aria-pressed=true]{background:var(--pl);color:#fff}
 .mine td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
 .form{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;font-size:12px;font-weight:800;color:#fff;margin-right:2px}
+.kv th{width:42%;font-size:14px;color:var(--mute);white-space:normal}.kv td{white-space:normal;font-size:14px}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--hot);font-weight:700}
+.conn-note.g{color:var(--ok)}.conn-note.a{color:var(--amb)}.conn-note.r{color:var(--hot)}
+.sqstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sqstats div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.sqstats b{display:block;font:800 24px/1.1 "Barlow Condensed",sans-serif}.sqstats b.bad{color:var(--hot)}
+.sqstats span{font-size:12px;color:var(--mute)}
+.pitch{position:relative;border-radius:14px 14px 0 0;padding:22px 2px 16px;display:grid;gap:14px;overflow:hidden;background:repeating-linear-gradient(180deg,#3aa357 0 44px,#349a50 44px 88px)}
+.pitch::before{content:'';position:absolute;inset:8px 8px 0;border:2px solid #ffffff60;border-bottom:0;pointer-events:none}
+.pitch::after{content:'';position:absolute;left:24%;right:24%;top:8px;height:64px;border:2px solid #ffffff60;border-top:0;pointer-events:none}
+.prow{display:flex;justify-content:space-evenly;position:relative;z-index:1}
+.pc{width:min(19%,104px);background:none;border:0;padding:0;display:grid;justify-items:center;align-content:start;gap:0;cursor:pointer;color:inherit}
+.pc:hover .nm{background:var(--acc)}
+.sh{position:relative;width:min(80%,58px);margin-bottom:3px}
+.kit{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 2px #0006)}
+.cb{position:absolute;left:-6px;top:-4px;width:20px;height:20px;border-radius:50%;background:#1d0b20;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+.cb.v{background:#fff;color:#1d0b20;border-color:#1d0b20}
+.dot{position:absolute;right:-6px;top:-4px;width:20px;height:20px;border-radius:50%;font-size:13px;font-weight:800;display:grid;place-items:center;border:2px solid #fff;color:#fff}
+.dot.r{background:var(--hot)}.dot.a{background:#f59f00;color:#1d0b20}
+.nm{width:100%;background:#fff;color:#1d0b20;font-size:12px;font-weight:700;padding:2px 3px;border-radius:5px 5px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.in{width:100%;background:var(--pl);color:#fff;font-size:11px;font-weight:600;padding:2px;border-radius:0 0 5px 5px;text-align:center;display:grid;gap:2px;white-space:nowrap;overflow:hidden}
+.in .fd{margin:0;font-size:10.5px;padding:1px 2px;border-radius:3px;display:block;overflow:hidden;text-overflow:ellipsis}
+.bench{background:light-dark(#d9e8dd,#1b2c21);border-radius:0 0 14px 14px;padding:10px 2px 12px}
+.blab{display:block;text-align:center;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px}
+.bl{font-size:11px;font-weight:700;color:var(--mute);margin-bottom:2px}
+@media(max-width:420px){.sqcard{padding:12px 8px}.sqstats{gap:5px}.sqstats div{padding:6px}.sqstats b{font-size:17px}.nm{font-size:11px}.in .fd{font-size:9.5px}}
 .W{background:#0a8a4e}.D{background:#8a8290}.L{background:var(--hot)}
 </style>
 <main class="wrap" id="app"><p class="empty">Loading FPL data…</p></main>
@@ -128,34 +159,55 @@ dialog::backdrop{background:#0009}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('fpldesk.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fpldesk.'+k,JSON.stringify(v))}catch(e){}}};
-const cfg=Object.assign({teamId:'',proxy:'worker',custom:'https://super-hat-1bcd.faizal-mansur2.workers.dev',horizon:5,remindH:[24,2],notify:false,fxMode:'fdr',fxSort:'easy'},LS.get('cfg',{}));
+const cfg=Object.assign({teamId:'',proxy:'worker',custom:'https://super-hat-1bcd.faizal-mansur2.workers.dev',horizon:5,remindH:[24,2],notify:false,fxMode:'fdr',fxSort:'easy',sqView:'pitch',pInfo:'fx'},LS.get('cfg',{}));
 const save=()=>LS.set('cfg',cfg);
 const BASE='https://fantasy.premierleague.com/api/';
 const PROXIES={
-  worker:{name:'My Cloudflare Worker (most reliable)',f:u=>cfg.custom.replace(/\/+$/,'')+'/'+u.slice(BASE.length)},
-  corsproxy:{name:'corsproxy.io (public)',f:u=>'https://corsproxy.io/?url='+encodeURIComponent(u)},
-  allorigins:{name:'allorigins.win (public)',f:u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)},
-  codetabs:{name:'codetabs.com (public)',f:u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)},
-  direct:{name:'Direct, no proxy',f:u=>u}
+  worker:{name:'My Cloudflare Worker (most reliable)',short:'your Worker',f:u=>cfg.custom.replace(/\/+$/,'')+'/'+u.slice(BASE.length)},
+  corsproxy:{name:'corsproxy.io (public)',short:'corsproxy.io',f:u=>'https://corsproxy.io/?url='+encodeURIComponent(u)},
+  allorigins:{name:'allorigins.win (public)',short:'allorigins.win',f:u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)},
+  codetabs:{name:'codetabs.com (public)',short:'codetabs.com',f:u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)},
+  direct:{name:'Direct, no proxy',short:'direct',f:u=>u}
 };
 const POS={1:'GKP',2:'DEF',3:'MID',4:'FWD'};
-const S={teams:{},els:{},events:[],fx:[],idx:{},cur:null,next:null,entry:null,picks:null,demo:false,sum:{},rng:{},err:'',updated:null};
+const S={teams:{},els:{},events:[],fx:[],idx:{},cur:null,next:null,entry:null,picks:null,demo:false,sum:{},rng:{},err:'',updated:null,via:'',viaMs:0,prefErr:'',loading:false};
 
+async function tryRelay(k,url){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
+  try{const r=await fetch(PROXIES[k].f(url),{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+  catch(e){throw e.name==='AbortError'?new Error('timed out after 15 s'):e}
+  finally{clearTimeout(t)}
+}
 async function api(path){
   const url=BASE+path;
   const order=[cfg.proxy,...Object.keys(PROXIES).filter(k=>k!==cfg.proxy)].filter(k=>k!=='worker'||cfg.custom);
   let last;
   for(const k of order){
-    try{
-      const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
-      const r=await fetch(PROXIES[k].f(url),{signal:ctl.signal});clearTimeout(t);
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      const j=await r.json();
-      if(k!==cfg.proxy){cfg.proxy=k;save()}
-      return j;
-    }catch(e){last=e}
+    const t0=performance.now();
+    try{const j=await tryRelay(k,url);S.via=k;S.viaMs=Math.round(performance.now()-t0);return j}
+    catch(e){last=e;if(k===cfg.proxy)S.prefErr=e.message||String(e)}
   }
   throw last||new Error('No route to FPL');
+}
+function connState(){
+  if(S.loading)return ['w','Connecting…'];
+  if(S.demo)return ['r','Offline · sample data'];
+  if(S.via===cfg.proxy)return ['g','Live · via '+PROXIES[S.via].short];
+  return ['a','Live · fallback '+(PROXIES[S.via]?.short||'')];
+}
+function conn(){
+  const el=$('#conn');if(!el)return;const [c,t]=connState();
+  el.className='conn '+c;
+  el.innerHTML=`<i></i>${esc(t)}${S.updated&&!S.loading?' · '+S.updated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''}`;
+  el.title=S.prefErr&&S.via!==cfg.proxy?'Preferred relay failed: '+S.prefErr:'Connection details in Setup';
+  const box=$('#connBox');if(box)box.innerHTML=connDetail();
+}
+function connDetail(){
+  const [c,t]=connState();
+  const rows=[['Status',t],['Preferred relay',PROXIES[cfg.proxy]?.name||cfg.proxy],['Relay in use',S.demo?'none':(PROXIES[S.via]?.name||'–')],['Last response',S.demo||!S.viaMs?'–':S.viaMs+' ms'],['Last loaded',S.updated?S.updated.toLocaleString():'–']];
+  if(S.prefErr&&S.via!==cfg.proxy)rows.push(['Preferred relay error',S.prefErr]);
+  const note=c==='g'?'Your preferred relay is answering normally.':c==='a'?'Your preferred relay failed, so a public relay was used instead. If the preferred one is your Worker, check its code is the relay code, not Hello World.':c==='r'?'No relay could reach FPL. Showing sample data.':'';
+  return `<table class="kv"><tbody>${rows.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table><p class="small conn-note ${c}">${esc(note)}</p>`;
 }
 
 /* ---------- data ---------- */
@@ -186,8 +238,8 @@ async function loadTeam(){
   catch(e){if(gw>1)try{S.picks=await api(`entry/${id}/event/${gw-1}/picks/`)}catch(e2){}}
 }
 async function load(){
-  banner('Loading live FPL data…');
-  S.sum={};
+  banner('');
+  S.sum={};S.prefErr='';S.loading=true;conn();
   try{
     const [b,f]=await Promise.all([api('bootstrap-static/'),api('fixtures/')]);
     S.demo=false;setData(b,f);
@@ -198,7 +250,8 @@ async function load(){
     const d=demo();S.demo=true;setData(d.b,d.f);S.entry=d.entry;S.picks=d.picks;S.updated=new Date();
     banner('<b>Sample data with fictional players.</b> Live FPL data could not be reached from here ('+esc(e.message||e)+'). Live data works when this page is hosted on GitHub Pages or opened from a file. If public proxies fail, add your own free Cloudflare Worker in Setup.');
   }
-  render();tick();
+  S.loading=false;
+  render();tick();conn();
 }
 function banner(h){const b=$('#banner');b.innerHTML=h;b.classList.toggle('on',!!h)}
 
@@ -351,6 +404,27 @@ V.remind=()=>{
   </section>`;
 };
 
+/* club colours: [body, sleeves, stripes colour or ''] — plain kit colours only, no crests */
+const KIT={ARS:['#EF0107','#FFFFFF',''],AVL:['#670E36','#95BFE5',''],BOU:['#DA291C','#111111','#111111'],BRE:['#E30613','#FFFFFF','#FFFFFF'],BHA:['#0057B8','#0057B8','#FFFFFF'],BUR:['#6C1D45','#99D6EA',''],CHE:['#034694','#034694',''],CRY:['#1B458F','#1B458F','#C4122E'],EVE:['#003399','#003399',''],FUL:['#FFFFFF','#111111',''],LEE:['#FFFFFF','#FFFFFF',''],LIV:['#C8102E','#C8102E',''],MCI:['#6CABDD','#6CABDD',''],MUN:['#DA291C','#DA291C',''],NEW:['#111111','#111111','#FFFFFF'],NFO:['#DD0000','#DD0000',''],SUN:['#EB172B','#111111','#FFFFFF'],TOT:['#FFFFFF','#FFFFFF',''],WHU:['#7A263A','#1BB1E7',''],WOL:['#FDB913','#FDB913',''],LEI:['#003090','#003090',''],SOU:['#D71920','#D71920','#FFFFFF'],IPS:['#3A64A3','#3A64A3',''],SHU:['#EE2737','#EE2737','#FFFFFF'],LUT:['#F78F1E','#F78F1E',''],WAT:['#FBEE23','#111111',''],NOR:['#FFF200','#00A650',''],MID:['#E1001A','#E1001A',''],COV:['#88C3E8','#88C3E8',''],WBA:['#122F67','#122F67','#FFFFFF'],SHW:['#1E3C80','#1E3C80','#FFFFFF'],HUL:['#F5A12D','#111111','']};
+function shirt(team,gk){
+  const s=short(team);let [b,sl,st]=KIT[s]||['#8a8a8a','#bdbdbd',''];
+  if(gk){b='#1f9d55';sl='#0f6b39';st=''}
+  const body='M18 4 L24 2 Q30 8 36 2 L42 4 L46 10 L46 54 L14 54 L14 10 Z';
+  const id='k'+s+(gk?'g':'');
+  return `<svg class="kit" viewBox="0 0 60 56" aria-hidden="true">${st?`<defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>`:''}<path d="M18 4 L14 10 L14 23 L8 26 L2 14 Z" fill="${sl}" stroke="#0004"/><path d="M42 4 L58 14 L52 26 L46 23 L46 10 Z" fill="${sl}" stroke="#0004"/><path d="${body}" fill="${b}" stroke="#0004"/>${st?`<g clip-path="url(#${id})" fill="${st}"><rect x="17" y="0" width="5" height="56"/><rect x="27.5" y="0" width="5" height="56"/><rect x="38" y="0" width="5" height="56"/></g>`:''}<path d="M24 2 Q30 8 36 2" fill="none" stroke="#0005" stroke-width="1.5"/></svg>`;
+}
+function pitchCard(k,ng,lab){
+  const p=k.p,f=flags(p),lvl=f.some(x=>x[0]==='r')?'r':f.some(x=>x[0]==='a')?'a':'';
+  const fx=tfx(p.team,ng),info=cfg.pInfo||'fx';
+  let sub;
+  if(info==='fx')sub=fx.length?fx.map(x=>`<span class="fd f${x.fdr}">${esc(short(x.opp))} (${x.home?'H':'A'})</span>`).join(''):'<span class="fd blank">Blank</span>';
+  else if(info==='proj')sub=expGw(p,ng,true).toFixed(1)+' pts';
+  else if(info==='price')sub=money(p.now_cost);
+  else if(info==='form')sub='Form '+esc(p.form);
+  else sub=p.total_points+' pts';
+  const why=f.filter(x=>x[0]==='r'||x[0]==='a').map(x=>x[1]).join(', ');
+  return `<button class="pc" data-p="${p.id}" aria-label="${esc(p.web_name+(why?' – '+why:''))}">${lab?`<span class="bl">${esc(lab)}</span>`:''}<span class="sh">${shirt(p.team,p.element_type===1)}${k.is_captain?'<span class="cb">C</span>':k.is_vice_captain?'<span class="cb v">V</span>':''}${lvl?`<span class="dot ${lvl}" title="${esc(why)}">!</span>`:''}</span><span class="nm">${esc(p.web_name)}</span><span class="in">${sub}</span></button>`;
+}
 V.squad=()=>{
   const sq=squad();
   if(!sq)return `<section class="card"><p class="empty">No squad loaded. Enter your team ID in <a href="#setup">Setup</a>.</p></section>`;
@@ -359,7 +433,24 @@ V.squad=()=>{
   const head=`<thead><tr><th>Player</th><th>Club</th><th>Pos</th><th class="n">Price</th><th class="n">Form</th><th class="n">Pts</th><th class="n">Proj GW${ng}</th>${g.map(x=>`<th>GW${x}</th>`).join('')}</tr></thead>`;
   const xi=sq.filter(k=>k.position<=11),bench=sq.filter(k=>k.position>11);
   const chip=S.picks.active_chip;
-  return `<section class="card"><h2>${esc(S.entry?.name||'My squad')} · starting XI</h2>
+  const seg=(k,opts)=>`<div class="seg" role="group">${opts.map(([v,l])=>`<button data-set="${k}" data-v="${v}" aria-pressed="${cfg[k]===v}">${l}</button>`).join('')}</div>`;
+  const views=seg('sqView',[['pitch','Pitch'],['list','List']]);
+  if(cfg.sqView!=='list'){
+    const capMul=k=>k.is_captain?(chip==='3xc'?3:2):1;
+    const projXI=xi.reduce((s,k)=>s+expGw(k.p,ng,true)*capMul(k),0);
+    const nFlag=sq.filter(k=>flags(k.p).some(f=>f[0]==='r')).length;
+    const rows=[1,2,3,4].map(t=>xi.filter(k=>k.p.element_type===t));
+    return `<section class="card sqcard">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(S.entry?.name||'My squad')}</h2>${views}</div>
+    <div class="sqstats"><div><b>${projXI.toFixed(1)}</b><span>Proj GW${ng}</span></div><div><b>${money(bank())}</b><span>Bank</span></div><div><b>${S.picks.entry_history?money(S.picks.entry_history.value):'–'}</b><span>Value</span></div><div><b class="${nFlag?'bad':''}">${nFlag}</b><span>Unavailable</span></div></div>
+    ${chip?`<p><span class="fl g">Chip active: ${esc(chip)}</span></p>`:''}
+    <div class="row" style="margin:10px 0">${seg('pInfo',[['fx','Fixture'],['proj','Proj'],['price','Price'],['form','Form'],['pts','Points']])}</div>
+    <div class="pitch">${rows.map(r=>`<div class="prow">${r.map(k=>pitchCard(k,ng)).join('')}</div>`).join('')}</div>
+    <div class="bench"><span class="blab">Bench</span><div class="prow">${bench.map((k,i)=>pitchCard(k,ng,i===0?'GKP':String(i))).join('')}</div></div>
+    <p class="small mute" style="margin-top:10px">Red <b>!</b> = unavailable or blank gameweek. Amber <b>!</b> = doubt, rotation, low form or tough run. Tap a player for full analysis. Squad as picked for GW${S.picks.entry_history?.event??''}.</p>
+    </section>`;
+  }
+  return `<section class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${esc(S.entry?.name||'My squad')} · starting XI</h2>${views}</div>
   ${chip?`<p><span class="fl g">Chip active: ${esc(chip)}</span></p>`:''}
   <div class="scroll"><table>${head}<tbody>${xi.map(row).join('')}</tbody></table></div>
   <h3 style="margin-top:18px">Bench</h3>
@@ -477,6 +568,9 @@ V.setup=()=>`<div class="grid">
    <p class="small mute">${S.updated?'Last loaded '+S.updated.toLocaleTimeString():''}${S.demo?' · sample data':' · live FPL data'}</p>
   </section>
   <section class="card"><h2>Data connection</h2>
+   <div id="connBox">${connDetail()}</div>
+   <div class="row" style="margin:6px 0 14px"><button class="btn alt" id="testR">Test all relays</button></div>
+   <div id="testOut"></div>
    <p class="small">The FPL site does not let other web pages read its data directly, so requests go through a relay. Public relays are free but sometimes down. The app tries the next one automatically.</p>
    <label class="f">Relay<select id="px">${Object.entries(PROXIES).map(([k,v])=>`<option value="${k}" ${cfg.proxy===k?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
    <label class="f" style="margin-top:10px">Your Worker address<input type="url" id="cw" value="${esc(cfg.custom)}" placeholder="https://fpl-relay.yourname.workers.dev"></label>
@@ -571,6 +665,16 @@ document.addEventListener('click',async e=>{
     cfg.remindH=[...document.querySelectorAll('[data-rh]:checked')].map(x=>+x.dataset.rh).sort((a,b)=>b-a);if(!cfg.remindH.length)cfg.remindH=[24];
     save();load();return}
   if(t.id==='reload'){load();return}
+  if(t.id==='testR'){
+    const out=$('#testOut');t.disabled=true;
+    const keys=Object.keys(PROXIES).filter(k=>k!=='worker'||cfg.custom);
+    out.innerHTML=`<table class="kv"><tbody>${keys.map(k=>`<tr><th>${esc(PROXIES[k].short)}</th><td id="tr-${k}">Testing…</td></tr>`).join('')}</tbody></table>`;
+    await Promise.all(keys.map(async k=>{
+      const t0=performance.now(),cell=$('#tr-'+k);
+      try{const j=await tryRelay(k,BASE+'event-status/');if(!j||typeof j!=='object')throw new Error('Unexpected reply');cell.innerHTML=`<span class="ok">OK</span> · ${Math.round(performance.now()-t0)} ms`}
+      catch(err){cell.innerHTML=`<span class="bad">Failed</span> · ${esc(err.message||err)}`}
+    }));
+    t.disabled=false;return}
   if(t.id==='cpW'){try{await navigator.clipboard.writeText(WORKER);t.textContent='Copied'}catch(err){t.textContent='Select the code and copy it'}return}
 });
 document.addEventListener('input',e=>{
@@ -641,7 +745,7 @@ function demo(){
   const order=[...pick].sort((a,b)=>a.element_type-b.element_type);
   const gk=order.filter(e=>e.element_type===1),df=order.filter(e=>e.element_type===2),md=order.filter(e=>e.element_type===3),fw=order.filter(e=>e.element_type===4);
   const xi=[gk[0],...df.slice(0,4),...md.slice(0,4),...fw.slice(0,2)],bench=[gk[1],df[4],md[4],fw[2]];
-  const all=[...xi,...bench];const capI=xi.reduce((b,e,i)=>+e.form>+xi[b].form?i:b,1);
+  const all=[...xi,...bench];const capI=xi.reduce((b,e,i)=>i>0&&+e.form>+xi[b].form?i:b,1);
   const picks={active_chip:null,entry_history:{event:NG-1,points:61,bank:15,value:all.reduce((s,e)=>s+e.now_cost,0)},picks:all.map((e,i)=>({element:e.id,position:i+1,multiplier:i<11?(i===capI?2:1):0,is_captain:i===capI,is_vice_captain:i===(capI===1?2:1)}))};
   const entry={name:'Sample XI',player_first_name:'Sample',player_last_name:'Manager',summary_overall_rank:184233,summary_event_points:61,summary_overall_points:1004};
   return {b:{teams,elements:els,events},f,entry,picks};
